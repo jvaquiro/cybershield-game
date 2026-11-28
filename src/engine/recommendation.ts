@@ -1,6 +1,6 @@
 import type { SubstationData } from '../data/schema';
-import { totalRisk } from './risk';
-import { simulate } from './simulation';
+import { routeRisk, totalRisk } from './risk';
+import { simulate, simulateRoute } from './simulation';
 
 export interface Recommendation {
   /** Recommended control ids, sorted alphabetically. */
@@ -69,5 +69,36 @@ export function recommend(
   const ranked = combinations(ids, budget)
     .map((combo) => evaluate(data, combo))
     .sort(compare);
+  return ranked[0]!;
+}
+
+export interface RouteRecommendation {
+  controlId: string;
+  /** Risk left on the route with this control alone. */
+  routeRisk: number;
+  /** Where the control stops the route, or null if it does not touch it. */
+  blockedAt: number | null;
+}
+
+/**
+ * Stage 2 hindsight: the single control that best defends one route. Lowest risk left on that
+ * route wins; ties go to the earlier block, then alphabetical id.
+ */
+export function recommendForRoute(data: SubstationData, routeId: string): RouteRecommendation {
+  const route = data.routes.find((item) => item.id === routeId);
+  if (!route) throw new Error(`Unknown route id: ${routeId}`);
+  if (data.controls.length === 0) throw new Error('No controls to recommend');
+  const ranked = data.controls
+    .map((control) => ({
+      controlId: control.id,
+      routeRisk: routeRisk(route, [control], data.assets),
+      blockedAt: simulateRoute(route, [control]).blockedAt,
+    }))
+    .sort(
+      (a, b) =>
+        a.routeRisk - b.routeRisk ||
+        (a.blockedAt ?? Infinity) - (b.blockedAt ?? Infinity) ||
+        (a.controlId < b.controlId ? -1 : 1),
+    );
   return ranked[0]!;
 }

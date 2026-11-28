@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assetRisk, cityOffPercent, riskReduction, routeRisk, totalRisk } from '../risk';
-import { combinations, recommend } from '../recommendation';
+import { combinations, recommend, recommendForRoute } from '../recommendation';
 import { duel, simulate, simulateRoute } from '../simulation';
 import { makeData, placeholder as data } from './fixtures';
 
@@ -235,5 +235,50 @@ describe('recommend', () => {
   it('is deterministic', () => {
     expect(recommend(data)).toEqual(recommend(data));
     expect(simulate(data, ['dual-auth'])).toEqual(simulate(data, ['dual-auth']));
+  });
+});
+
+describe('recommendForRoute', () => {
+  it('picks the early control of each route', () => {
+    // remote: segmentation leaves corporate only (12); local: usb-policy leaves nothing.
+    expect(recommendForRoute(data, 'remote')).toEqual({
+      controlId: 'segmentation',
+      routeRisk: 12,
+      blockedAt: 1,
+    });
+    expect(recommendForRoute(data, 'local')).toEqual({
+      controlId: 'usb-policy',
+      routeRisk: 0,
+      blockedAt: 0,
+    });
+  });
+
+  it('tie on route risk: earlier block, then alphabetical id', () => {
+    // Every asset has risk 9. Both a- and b- leave nothing on r; c-late and d-none do not touch it.
+    const tie = makeData(
+      { r: ['x', 'y'], s: ['x', 'y'] },
+      {
+        'b-early': [{ routeId: 'r', stepIndex: 0 }],
+        'a-early': [{ routeId: 'r', stepIndex: 0 }],
+        'c-late': [{ routeId: 'r', stepIndex: 1 }],
+        'd-none': [{ routeId: 's', stepIndex: 0 }],
+      },
+    );
+    expect(recommendForRoute(tie, 'r').controlId).toBe('a-early');
+    // On s only d-none blocks; the others tie at full risk and the alphabetical one wins.
+    expect(recommendForRoute(tie, 's').controlId).toBe('d-none');
+    const none = makeData(
+      { r: ['x'], s: ['y'] },
+      { 'z-s': [{ routeId: 's', stepIndex: 0 }], 'm-s': [{ routeId: 's', stepIndex: 0 }] },
+    );
+    expect(recommendForRoute(none, 'r')).toEqual({
+      controlId: 'm-s',
+      routeRisk: 9,
+      blockedAt: null,
+    });
+  });
+
+  it('rejects an unknown route', () => {
+    expect(() => recommendForRoute(data, 'ghost')).toThrow('Unknown route id');
   });
 });
