@@ -12,7 +12,11 @@ export const es = {
 
   start: {
     subtitle: 'Una ciudad encendida depende de una infraestructura protegida',
-    begin: 'Comenzar',
+    duel: 'Duelo 1 vs 1',
+    duelHint: 'Defensor contra atacante',
+    simulation: 'Simulación',
+    simulationHint: 'Elige una defensa y mide el riesgo',
+    ranking: 'Ranking',
     city: 'Ciudad',
     diagramAria: 'La subestación lleva energía a la ciudad',
   },
@@ -90,6 +94,87 @@ export const es = {
       `${rec} deja el mismo riesgo, pero detiene el ataque antes, más cerca de la entrada.`,
     retry: 'Probar otra defensa',
     home: 'Volver al inicio',
+  },
+
+  duelSteps: ['Defensa', 'Ataque', 'Resultado'],
+
+  roles: {
+    defender: 'Defensor',
+    attacker: 'Atacante',
+  },
+
+  pass: {
+    handTo: (role: string) => `Pasa el dispositivo al ${role.toLowerCase()}`,
+    defenderTitle: 'Turno del defensor',
+    defenderAvoid: 'Atacante, voltéate',
+    attackerTitle: 'Turno del atacante',
+    attackerAvoid: 'Defensor, voltéate',
+    revealTitle: 'Defensa y ataque listos',
+    revealAvoid: 'Miren juntos la pantalla',
+    ready: 'Estoy listo',
+    launch: 'Lanzar ataque',
+    exit: 'Salir del duelo',
+  },
+
+  duel: {
+    defenderTitle: 'Defensor: elige 1 control',
+    defenderHint: 'El atacante no lo verá',
+    attackerTitle: 'Atacante: elige 1 ruta',
+    attackerHint: 'El defensor no la verá',
+    confirm: 'Confirmar en secreto',
+    entry: (entry: string) => `Entra por: ${entry}`,
+    target: (asset: string) => `Meta: ${asset}`,
+    routeAria: (route: string) => `Activos de la ruta ${route}`,
+    attackTitle: 'Ataque en curso',
+    matchup: (control: string, route: string) => `Defensa: ${control} · Ataque: ${route}`,
+    seeResult: 'Ver resultado',
+    verdicts: {
+      saved: '¡Ciudad salvada!',
+      partial: 'Apagón parcial',
+      blackout: '¡Apagón total!',
+    },
+    winner: (role: string) => `Gana el ${role.toLowerCase()}`,
+    stoppedAtEntry: (control: string) => `${control} detuvo el ataque en la entrada`,
+    stoppedBefore: (control: string, asset: string) =>
+      `${control} detuvo el ataque antes de ${asset}`,
+    notStopped: (control: string, asset: string) =>
+      `${control} no cubre esta ruta: el ataque llegó a ${asset}`,
+    cityOff: (percent: number) => `Se apagó el ${formatPercent(percent)} de la ciudad`,
+    nameLabel: 'Defensor, escribe tu nombre para el ranking',
+    namePlaceholder: 'Tu nombre',
+    save: 'Guardar',
+    savedOk: (name: string) => `${name} sumó una ciudad salvada`,
+    analysis: 'Ver análisis',
+    analysisTitle: 'Análisis de CyberShield',
+    backToDuel: 'Ver duelo',
+    thisRoute: (route: string) => `Riesgo de ${route}`,
+    bestForRoute: 'Contra esta ruta',
+    bestForRouteMatch: 'Elegiste el mejor control contra esta ruta.',
+    bestForRouteOther: (control: string, risk: number) =>
+      `El mejor era ${control}: deja un riesgo de ${risk}.`,
+    overall: 'Sin saber la ruta',
+    rematch: 'Revancha',
+    home: 'Inicio',
+    ranking: 'Ranking',
+  },
+
+  ranking: {
+    title: 'Ranking de ciudades salvadas',
+    duels: (count: number) => (count === 1 ? '1 duelo jugado' : `${count} duelos jugados`),
+    citiesSaved: (count: number) =>
+      count === 1 ? '1 ciudad salvada' : `${count} ciudades salvadas`,
+    empty: 'Aún no hay ciudades salvadas. ¡Juega un duelo!',
+    listAria: 'Defensores con más ciudades salvadas',
+    count: (count: number) => (count === 1 ? '1 ciudad' : `${count} ciudades`),
+    back: 'Volver',
+    clear: 'Borrar ranking',
+    clearConfirm: 'Toca otra vez para borrar',
+  },
+
+  kiosk: {
+    title: '¿Siguen ahí?',
+    countdown: (seconds: number) => `Volviendo al inicio en ${seconds} s`,
+    tapToContinue: 'Toca la pantalla para continuar',
   },
 
   dataError: {

@@ -7,7 +7,7 @@ import { Button } from '../components/Button';
 import { CityLights } from '../components/CityLights';
 import { ScreenLayout } from '../components/ScreenLayout';
 import { SubstationMap } from '../components/SubstationMap';
-import { compareChoice, type Comparison } from '../logic/compareChoice';
+import { compareChoice, verdictText } from '../logic/compareChoice';
 
 interface ResultScreenProps {
   data: SubstationData;
@@ -16,23 +16,7 @@ interface ResultScreenProps {
   onHome: () => void;
 }
 
-function verdictText(comparison: Comparison, recName: string): string {
-  const t = es.result;
-  switch (comparison.verdict) {
-    case 'match':
-      return t.match;
-    case 'equivalent':
-      return t.equivalent;
-    case 'lowerRisk':
-      return t.whyLowerRisk(recName, comparison.recommendation.totalRisk, comparison.userRisk);
-    case 'moreRoutes':
-      return t.whyMoreRoutes(recName);
-    case 'earlier':
-      return t.whyEarlier(recName);
-  }
-}
-
-function RouteStatus({ result, controlName }: { result: RouteResult; controlName: string }) {
+export function RouteStatus({ result, controlName }: { result: RouteResult; controlName: string }) {
   const t = es.result;
   const blocked = result.blockingControlId !== null;
   return (
@@ -66,7 +50,7 @@ function Legend() {
 }
 
 /** Horizontal meter: full width is the risk before; red is what remains, green what was removed. */
-function RiskMeter({ before, after }: { before: number; after: number }) {
+export function RiskMeter({ before, after }: { before: number; after: number }) {
   const afterPct = before === 0 ? 0 : (after / before) * 100;
   return (
     <div

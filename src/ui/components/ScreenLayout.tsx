@@ -6,14 +6,16 @@ interface ScreenLayoutProps {
   hint?: ReactNode;
   /** Index into es.steps of the current step (the flow is a real sequence). */
   step?: number;
+  /** Step labels; Stage 1 flow by default. */
+  steps?: readonly string[];
   children: ReactNode;
   footer?: ReactNode;
 }
 
-function StepIndicator({ current }: { current: number }) {
+function StepIndicator({ current, steps }: { current: number; steps: readonly string[] }) {
   return (
     <ol aria-label={es.stepsAria} className="flex items-center gap-2">
-      {es.steps.map((label, i) => {
+      {steps.map((label, i) => {
         const state = i < current ? 'done' : i === current ? 'current' : 'todo';
         return (
           <li
@@ -50,7 +52,14 @@ function StepIndicator({ current }: { current: number }) {
 }
 
 /** Full-viewport screen: title row, flexible content, footer with actions. */
-export function ScreenLayout({ title, hint, step, children, footer }: ScreenLayoutProps) {
+export function ScreenLayout({
+  title,
+  hint,
+  step,
+  steps = es.steps,
+  children,
+  footer,
+}: ScreenLayoutProps) {
   return (
     <main className="flex h-dvh flex-col gap-3 px-6 pt-4 pb-4">
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-navy-700 pb-3">
@@ -58,7 +67,7 @@ export function ScreenLayout({ title, hint, step, children, footer }: ScreenLayo
           <h1 className="text-4xl leading-none text-cyan-accent">{title}</h1>
           {hint && <div className="text-text-muted">{hint}</div>}
         </div>
-        {step !== undefined && <StepIndicator current={step} />}
+        {step !== undefined && <StepIndicator current={step} steps={steps} />}
       </header>
       <div className="min-h-0 flex-1">{children}</div>
       {/* Left padding keeps the actions clear of the placeholder badge. */}

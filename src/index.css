@@ -99,9 +99,31 @@ h2,
   animation: pop-in 0.4s ease-out both;
 }
 
+/* Stage 2 attacker token: slow pulse of its halo. */
+@keyframes halo-pulse {
+  50% {
+    transform: scale(1.35);
+    opacity: 0.4;
+  }
+}
+
+.attacker-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: halo-pulse 1.2s ease-in-out infinite;
+}
+
+/* City lights fade instead of switching (Stage 2 duel). */
+.city-fade {
+  transition:
+    fill 0.8s ease,
+    stroke 0.8s ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .attack-segment,
   .pop-in,
+  .attacker-halo,
   .power-flow {
     animation: none;
   }

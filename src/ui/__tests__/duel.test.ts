@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { placeholder as data } from '../../engine/__tests__/fixtures';
 import { duel } from '../../engine/simulation';
 import { duelTimeline, duelVerdict } from '../logic/duel';
+import { attackPath, BLOCK_ARRIVAL, computeMapLayout } from '../logic/mapLayout';
+import { idleState, kioskEnabled } from '../logic/idle';
 import {
   addSave,
   emptyRanking,
@@ -120,5 +122,47 @@ describe('ranking', () => {
     expect(loadRanking(blocked)).toEqual(emptyRanking());
     expect(() => saveRanking(blocked, ranking)).not.toThrow();
     expect(loadRanking(undefined)).toEqual(emptyRanking());
+  });
+});
+
+describe('attackPath', () => {
+  const layout = computeMapLayout(data);
+
+  it('runs from the entry through every reached asset to the block', () => {
+    const result = duel(data, 'firmware-check', 'local');
+    const path = attackPath(layout, 'local', result.reachedAssetIds, result.blockedAt);
+    const seg1 = layout.routes.find((route) => route.routeId === 'local')!.segments[1]!;
+    expect(path.times).toEqual([0, 1, 1 + BLOCK_ARRIVAL]);
+    expect(path.points[1]).toEqual({ x: layout.assets.hmi!.x, y: layout.assets.hmi!.y });
+    expect(path.points[2]).toEqual({
+      x: (seg1.from.x + seg1.to.x) / 2,
+      y: (seg1.from.y + seg1.to.y) / 2,
+    });
+  });
+
+  it('ends on the last asset when nothing blocks the route', () => {
+    const result = duel(data, 'usb-policy', 'remote');
+    const path = attackPath(layout, 'remote', result.reachedAssetIds, result.blockedAt);
+    expect(path.times).toEqual([0, 1, 2, 3, 4]);
+    expect(path.points.at(-1)).toEqual({
+      x: layout.assets.breakers!.x,
+      y: layout.assets.breakers!.y,
+    });
+  });
+});
+
+describe('idle', () => {
+  it('warns in the last 10 s and expires at 30 s', () => {
+    expect(idleState(0)).toEqual({ expired: false, secondsLeft: null });
+    expect(idleState(19_999)).toEqual({ expired: false, secondsLeft: null });
+    expect(idleState(20_000)).toEqual({ expired: false, secondsLeft: 10 });
+    expect(idleState(29_100)).toEqual({ expired: false, secondsLeft: 1 });
+    expect(idleState(30_000)).toEqual({ expired: true, secondsLeft: null });
+  });
+
+  it('kiosk mode can be turned off from the URL', () => {
+    expect(kioskEnabled('')).toBe(true);
+    expect(kioskEnabled('?kiosk=off')).toBe(false);
+    expect(kioskEnabled('?kiosk=on')).toBe(true);
   });
 });

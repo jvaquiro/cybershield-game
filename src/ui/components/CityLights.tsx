@@ -47,6 +47,7 @@ export function Skyline({ onPercent }: { onPercent: number }) {
       </defs>
       {lit > 0 && (
         <rect
+          className="city-fade"
           x={-20}
           y={0}
           width={litWidth + 40}
@@ -69,7 +70,8 @@ export function Skyline({ onPercent }: { onPercent: number }) {
                 y={row}
                 width={8}
                 height={8}
-                fill={on ? colors.cityLight : colors.cityOff}
+                className="city-fade"
+                style={{ fill: on ? colors.cityLight : colors.cityOff }}
               />,
             );
           }
@@ -81,8 +83,11 @@ export function Skyline({ onPercent }: { onPercent: number }) {
               y={top}
               width={WIDTH}
               height={height}
-              fill={on ? colors.navy800 : colors.navy950}
-              stroke={on ? colors.cityLight : colors.dim}
+              className="city-fade"
+              style={{
+                fill: on ? colors.navy800 : colors.navy950,
+                stroke: on ? colors.cityLight : colors.dim,
+              }}
               strokeOpacity={on ? 0.55 : 0.5}
             />
             {windows}
@@ -114,7 +119,7 @@ export function CityLights({ onPercent, heightClass = 'h-24', caption = true }: 
       </svg>
       {caption && (
         <figcaption
-          className={`text-xl font-bold ${onPercent > 0 ? 'text-city-light' : 'text-text-muted'}`}
+          className={`text-center text-xl font-bold ${onPercent > 0 ? 'text-city-light' : 'text-text-muted'}`}
         >
           {es.result.cityOn(onPercent)}
         </figcaption>

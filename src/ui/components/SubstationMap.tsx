@@ -1,8 +1,17 @@
 import { useMemo, useRef } from 'react';
+import { m, useReducedMotion } from 'motion/react';
 import type { SubstationData } from '../../data/schema';
 import type { RouteResult } from '../../engine/simulation';
 import { es } from '../../i18n/es';
-import { computeMapLayout, ENTRY_LINE_HEIGHT, wrapText, type Segment } from '../logic/mapLayout';
+import {
+  attackPath,
+  BLOCK_ARRIVAL,
+  computeMapLayout,
+  ENTRY_LINE_HEIGHT,
+  wrapText,
+  type AttackPath,
+  type Segment,
+} from '../logic/mapLayout';
 import { colors, mapGeometry as g } from '../theme';
 
 interface SubstationMapProps {
@@ -13,9 +22,13 @@ interface SubstationMapProps {
   onAssetTap?: (assetId: string) => void;
   /** Mouse over an asset (with its screen box), or null when the mouse leaves it. */
   onAssetHover?: (assetId: string | null, anchor?: DOMRect) => void;
+  /** Seconds between two consecutive attack steps in the result animation. */
+  stepSeconds?: number;
+  /** Draw a token that moves along each attacked route (Stage 2). */
+  showAttacker?: boolean;
 }
 
-/** Seconds between two consecutive attack steps in the result animation. */
+/** Default seconds between two consecutive attack steps (Stage 1 result). */
 const STEP_SECONDS = 0.5;
 /** Width of the Purdue level rail drawn left of the layout (viewBox units). */
 const RAIL = 236;
@@ -28,8 +41,13 @@ const markerColor: Record<Exclude<SegmentState, 'blocked'>, string> = {
   dim: colors.dim,
 };
 
-function segmentState(segment: Segment, result: RouteResult | undefined): SegmentState {
-  if (!result) return 'idle';
+function segmentState(
+  segment: Segment,
+  result: RouteResult | undefined,
+  hasResults: boolean,
+): SegmentState {
+  // With results, a route without one was not attacked (Stage 2 shows only the chosen route).
+  if (!result) return hasResults ? 'dim' : 'idle';
   if (result.blockedAt === null || segment.index < result.blockedAt) return 'attack';
   return segment.index === result.blockedAt ? 'blocked' : 'dim';
 }
@@ -50,9 +68,15 @@ function Shield({ x, y, delay }: { x: number; y: number; delay: number }) {
   );
 }
 
-function SegmentView({ segment, state }: { segment: Segment; state: SegmentState }) {
+interface SegmentViewProps {
+  segment: Segment;
+  state: SegmentState;
+  stepSeconds: number;
+}
+
+function SegmentView({ segment, state, stepSeconds }: SegmentViewProps) {
   const { from, to } = segment;
-  const delay = segment.index * STEP_SECONDS;
+  const delay = segment.index * stepSeconds;
 
   if (state === 'blocked') {
     // Attack travels half the segment, then hits the green block.
@@ -77,9 +101,13 @@ function SegmentView({ segment, state }: { segment: Segment; state: SegmentState
           stroke={colors.attack}
           strokeWidth={6}
           className="attack-segment"
-          style={{ ['--len' as string]: half, animationDelay: `${delay}s` }}
+          style={{
+            ['--len' as string]: half,
+            animationDelay: `${delay}s`,
+            animationDuration: `${BLOCK_ARRIVAL * stepSeconds}s`,
+          }}
         />
-        <Shield x={mid.x} y={mid.y} delay={delay + 0.3} />
+        <Shield x={mid.x} y={mid.y} delay={delay + BLOCK_ARRIVAL * stepSeconds} />
       </g>
     );
   }
@@ -97,13 +125,70 @@ function SegmentView({ segment, state }: { segment: Segment; state: SegmentState
       markerEnd={`url(#arrow-${state})`}
       className={attack ? 'attack-segment' : undefined}
       style={
-        attack ? { ['--len' as string]: segment.length, animationDelay: `${delay}s` } : undefined
+        attack
+          ? {
+              ['--len' as string]: segment.length,
+              animationDelay: `${delay}s`,
+              animationDuration: `${stepSeconds}s`,
+            }
+          : undefined
       }
     />
   );
 }
 
-export function SubstationMap({ data, results, onAssetTap, onAssetHover }: SubstationMapProps) {
+interface AttackerTokenProps {
+  path: AttackPath;
+  stepSeconds: number;
+  /** The token fades out on the block so the green shield shows. */
+  blocked: boolean;
+}
+
+/** Red token that walks the attack path; it stays where the attack ends unless blocked. */
+function AttackerToken({ path, stepSeconds, blocked }: AttackerTokenProps) {
+  const reduced = useReducedMotion();
+  const last = path.points[path.points.length - 1]!;
+  const total = path.times[path.times.length - 1]! * stepSeconds;
+  const animated = !reduced && total > 0;
+  const endOpacity = blocked ? 0 : 1;
+  const opacity = path.points.map((_, i) => (i === path.points.length - 1 ? endOpacity : 1));
+  return (
+    <m.g
+      initial={
+        animated
+          ? { x: path.points[0]!.x, y: path.points[0]!.y, opacity: 1 }
+          : { x: last.x, y: last.y, opacity: endOpacity }
+      }
+      animate={
+        animated
+          ? { x: path.points.map((p) => p.x), y: path.points.map((p) => p.y), opacity }
+          : { x: last.x, y: last.y, opacity: endOpacity }
+      }
+      transition={
+        animated
+          ? {
+              duration: total,
+              times: path.times.map((t) => (t * stepSeconds) / total),
+              ease: 'linear',
+            }
+          : { duration: 0 }
+      }
+      pointerEvents="none"
+    >
+      <circle r={30} fill={colors.attack} fillOpacity={0.25} className="attacker-halo" />
+      <circle r={15} fill={colors.attack} stroke={colors.text} strokeWidth={3} />
+    </m.g>
+  );
+}
+
+export function SubstationMap({
+  data,
+  results,
+  onAssetTap,
+  onAssetHover,
+  stepSeconds = STEP_SECONDS,
+  showAttacker = false,
+}: SubstationMapProps) {
   const layout = useMemo(() => computeMapLayout(data), [data]);
   // A mouse click adds nothing: the hover card already shows the asset. Taps still open the card.
   const lastPointer = useRef<string>('');
@@ -113,7 +198,7 @@ export function SubstationMap({ data, results, onAssetTap, onAssetHover }: Subst
   const arrival = new Map<string, number>();
   for (const result of results ?? []) {
     result.reachedAssetIds.forEach((id, step) => {
-      const time = (step + 1) * STEP_SECONDS;
+      const time = (step + 1) * stepSeconds;
       arrival.set(id, Math.min(arrival.get(id) ?? Infinity, time));
     });
   }
@@ -203,7 +288,8 @@ export function SubstationMap({ data, results, onAssetTap, onAssetHover }: Subst
             <SegmentView
               key={`${routeLayout.routeId}-${segment.index}`}
               segment={segment}
-              state={segmentState(segment, result)}
+              state={segmentState(segment, result, results !== undefined)}
+              stepSeconds={stepSeconds}
             />
           ));
         })}
@@ -211,8 +297,10 @@ export function SubstationMap({ data, results, onAssetTap, onAssetHover }: Subst
         {layout.routes.map((routeLayout) => {
           const route = data.routes.find((item) => item.id === routeLayout.routeId)!;
           const { entry } = routeLayout;
-          // Entry points are where the attacker comes in: always drawn in the attack color.
-          const stroke = colors.attack;
+          // Entry points are where the attacker comes in: drawn in the attack color, unless the
+          // map shows results and this route was not attacked.
+          const stroke =
+            results !== undefined && !resultById.has(route.id) ? colors.dim : colors.attack;
           const top = entry.y - entry.height / 2;
           return (
             <g key={route.id}>
@@ -241,7 +329,7 @@ export function SubstationMap({ data, results, onAssetTap, onAssetHover }: Subst
                     key={i}
                     x={entry.x}
                     y={top + 9 + ENTRY_LINE_HEIGHT * (i + 1.8)}
-                    fill={colors.text}
+                    fill={stroke === colors.dim ? colors.dim : colors.text}
                   >
                     {line}
                   </tspan>
@@ -332,6 +420,16 @@ export function SubstationMap({ data, results, onAssetTap, onAssetHover }: Subst
             </g>
           );
         })}
+
+        {showAttacker &&
+          results?.map((result) => (
+            <AttackerToken
+              key={result.routeId}
+              stepSeconds={stepSeconds}
+              path={attackPath(layout, result.routeId, result.reachedAssetIds, result.blockedAt)}
+              blocked={result.blockedAt !== null}
+            />
+          ))}
       </g>
     </svg>
   );

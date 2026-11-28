@@ -6,7 +6,9 @@ import { colors } from '../theme';
 interface StartScreenProps {
   /** Substation name from subestacion.json, shown under its symbol. */
   stationName: string;
-  onStart: () => void;
+  onDuel: () => void;
+  onSimulation: () => void;
+  onRanking: () => void;
 }
 
 // Single-line diagram geometry (viewBox units).
@@ -70,7 +72,30 @@ function PowerDiagram({ stationName }: { stationName: string }) {
   );
 }
 
-export function StartScreen({ stationName, onStart }: StartScreenProps) {
+function ModeButton({
+  label,
+  hint,
+  primary,
+  onClick,
+}: {
+  label: string;
+  hint: string;
+  primary?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant={primary ? 'primary' : 'secondary'}
+      onClick={onClick}
+      className="flex min-h-20 min-w-80 flex-col items-start justify-center py-2 text-left"
+    >
+      <span className="text-3xl leading-none">{label}</span>
+      <span className="font-sans text-lg leading-tight opacity-80">{hint}</span>
+    </Button>
+  );
+}
+
+export function StartScreen({ stationName, onDuel, onSimulation, onRanking }: StartScreenProps) {
   return (
     <main className="flex h-dvh flex-col justify-between px-12 pt-14 pb-20">
       <div className="flex max-w-4xl flex-col items-start gap-6">
@@ -78,9 +103,17 @@ export function StartScreen({ stationName, onStart }: StartScreenProps) {
           {es.appTitle}
         </h1>
         <p className="max-w-2xl text-4xl leading-tight text-balance">{es.start.subtitle}</p>
-        <Button onClick={onStart} className="mt-4 min-h-16 min-w-72 text-3xl">
-          {es.start.begin}
-        </Button>
+        <div className="mt-4 flex flex-wrap items-stretch gap-4">
+          <ModeButton primary label={es.start.duel} hint={es.start.duelHint} onClick={onDuel} />
+          <ModeButton
+            label={es.start.simulation}
+            hint={es.start.simulationHint}
+            onClick={onSimulation}
+          />
+          <Button variant="secondary" onClick={onRanking} className="min-h-20 text-3xl">
+            {es.start.ranking}
+          </Button>
+        </div>
       </div>
       <PowerDiagram stationName={stationName} />
     </main>
