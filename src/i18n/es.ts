@@ -31,7 +31,7 @@ export const es = {
 
   map: {
     title: 'Mapa de la subestación',
-    hint: 'Toca un activo para ver su información',
+    hint: 'Pasa el mouse o toca un activo para ver su información',
     next: 'Elegir defensa',
     ariaLabel: 'Mapa de la subestación por niveles Purdue',
   },

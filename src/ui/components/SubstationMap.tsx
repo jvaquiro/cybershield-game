@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { SubstationData } from '../../data/schema';
 import type { RouteResult } from '../../engine/simulation';
 import { es } from '../../i18n/es';
@@ -9,7 +9,10 @@ interface SubstationMapProps {
   data: SubstationData;
   /** When given, the map shows the attack result instead of the plain routes. */
   results?: readonly RouteResult[];
+  /** Touch, pen or keyboard: open the asset's info card. */
   onAssetTap?: (assetId: string) => void;
+  /** Mouse over an asset (with its screen box), or null when the mouse leaves it. */
+  onAssetHover?: (assetId: string | null, anchor?: DOMRect) => void;
 }
 
 /** Seconds between two consecutive attack steps in the result animation. */
@@ -100,8 +103,10 @@ function SegmentView({ segment, state }: { segment: Segment; state: SegmentState
   );
 }
 
-export function SubstationMap({ data, results, onAssetTap }: SubstationMapProps) {
+export function SubstationMap({ data, results, onAssetTap, onAssetHover }: SubstationMapProps) {
   const layout = useMemo(() => computeMapLayout(data), [data]);
+  // A mouse click adds nothing: the hover card already shows the asset. Taps still open the card.
+  const lastPointer = useRef<string>('');
   const resultById = new Map(results?.map((result) => [result.routeId, result]));
 
   // When each reached asset turns red: the earliest step at which any route reaches it.
@@ -261,7 +266,24 @@ export function SubstationMap({ data, results, onAssetTap }: SubstationMapProps)
               role={interactive ? 'button' : undefined}
               tabIndex={interactive ? 0 : undefined}
               aria-label={interactive ? asset.name : undefined}
-              onClick={interactive ? () => onAssetTap(asset.id) : undefined}
+              onPointerDown={(event) => {
+                lastPointer.current = event.pointerType;
+              }}
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'mouse') {
+                  onAssetHover?.(asset.id, event.currentTarget.getBoundingClientRect());
+                }
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === 'mouse') onAssetHover?.(null);
+              }}
+              onClick={
+                interactive
+                  ? () => {
+                      if (lastPointer.current !== 'mouse' || !onAssetHover) onAssetTap(asset.id);
+                    }
+                  : undefined
+              }
               onKeyDown={
                 interactive
                   ? (event) => {
