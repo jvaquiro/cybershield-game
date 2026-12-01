@@ -18,7 +18,7 @@ export function ControlCard({ data, control, selected, disabled, onPress }: Cont
       aria-pressed={selected}
       disabled={disabled}
       onClick={onPress}
-      className={`relative flex flex-col items-start gap-2 rounded-md border-2 px-5 py-4 text-left transition ${
+      className={`relative flex flex-col items-start gap-2 rounded-xs border-2 px-5 py-4 text-left transition ${
         selected
           ? 'border-blocked bg-navy-800 shadow-[inset_6px_0_0_var(--color-blocked)]'
           : 'border-navy-700 bg-navy-900/90 active:bg-navy-800'

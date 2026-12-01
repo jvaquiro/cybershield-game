@@ -6,7 +6,7 @@ import { siegeReport, type SiegeState } from '../../engine/siege';
 import { es } from '../../i18n/es';
 import { RiskMeter } from '../screens/ResultScreen';
 
-const panel = 'flex flex-col justify-center gap-3 rounded-md bg-navy-900/90 px-5 py-4';
+const panel = 'flex flex-col justify-center gap-3 bg-navy-800 px-5 py-4';
 
 /** Risk of the attacks in this match, the control that helped most, and the recommendation. */
 export function SiegeAnalysis({ data, siege }: { data: SubstationData; siege: SiegeState }) {
@@ -26,18 +26,16 @@ export function SiegeAnalysis({ data, siege }: { data: SubstationData; siege: Si
 
   return (
     <div className="grid h-full grid-cols-3 gap-4 overflow-y-auto">
-      <section className={`${panel} border border-navy-700`}>
+      <section className={panel}>
         <h2 className="text-2xl text-text-muted">{t.matchRisk}</h2>
         <p className="font-display text-6xl leading-none">
-          <span>{a.report.riskBefore}</span>
-          <span className="text-text-muted">{' → '}</span>
-          <span className="text-attack">{a.report.riskAfter}</span>
+          {t.fromTo(a.report.riskBefore, a.report.riskAfter)}
         </p>
         <RiskMeter before={a.report.riskBefore} after={a.report.riskAfter} />
         <p className="text-xl text-text-muted">{t.matchRiskHint}</p>
       </section>
 
-      <section className={`${panel} border border-navy-700`}>
+      <section className={panel}>
         <h2 className="text-2xl text-text-muted">{t.bestControl}</h2>
         {a.best ? (
           <>
@@ -49,13 +47,10 @@ export function SiegeAnalysis({ data, siege }: { data: SubstationData; siege: Si
         )}
       </section>
 
-      <section className={`${panel} border-2 border-cyan-accent`}>
+      <section className={panel}>
         <h2 className="text-2xl text-text-muted">{t.recommendation(data.defenderBudget)}</h2>
         <p className="font-display text-4xl text-cyan-accent">{a.recName}</p>
-        <p className="text-xl">
-          {`${es.result.totalRisk}: ${a.total.before} → `}
-          <span className="font-bold text-attack">{a.total.after}</span>
-        </p>
+        <p className="text-xl">{t.totalRisk(a.total.before, a.total.after)}</p>
         <p className="text-xl text-text-muted">
           {es.result.reduction(a.total.reduction, a.total.percent)}
         </p>

@@ -25,7 +25,7 @@ export function NameForm({ onSave }: { onSave: (name: string) => void }) {
           placeholder={es.siege.namePlaceholder}
           autoComplete="off"
           enterKeyHint="done"
-          className="min-h-14 min-w-0 flex-1 rounded-md border-2 border-navy-700 bg-navy-950 px-4 text-2xl text-text placeholder:text-dim focus:border-cyan-accent focus:outline-none"
+          className="min-h-14 min-w-0 flex-1 rounded-xs border-2 border-navy-700 bg-navy-950 px-4 text-2xl text-text placeholder:text-dim focus:border-cyan-accent focus:outline-none"
         />
         <Button type="submit" disabled={!valid}>
           {es.siege.save}

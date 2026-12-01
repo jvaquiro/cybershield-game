@@ -46,6 +46,7 @@ function Energy({ value, side }: { value: number; side: 'defender' | 'attacker' 
 interface ActionButtonProps {
   enabled: boolean;
   className: string;
+  label?: string;
   onPress: () => void;
   children: ReactNode;
 }
@@ -54,20 +55,32 @@ interface ActionButtonProps {
  * Acts on pointerdown: two fingers pressing at once (one per player) both count, which click does
  * not guarantee. A click without pointer (Enter, screen reader) works too.
  */
-function ActionButton({ enabled, className, onPress, children }: ActionButtonProps) {
+function ActionButton({ enabled, className, label, onPress, children }: ActionButtonProps) {
   return (
     <button
       type="button"
       aria-disabled={!enabled}
+      aria-label={label}
       onPointerDown={onPress}
       onClick={(event) => {
         if (event.detail === 0) onPress();
       }}
       onContextMenu={(event) => event.preventDefault()}
-      className={`relative touch-none overflow-hidden rounded-md border-2 text-left select-none ${className}`}
+      className={`relative touch-none overflow-hidden rounded-xs border-2 text-left select-none ${className}`}
     >
       {children}
     </button>
+  );
+}
+
+/** What an action costs, as the same cells of the energy bar. */
+function Cost({ value }: { value: number }) {
+  return (
+    <span className="flex gap-1" aria-hidden="true">
+      {Array.from({ length: value }, (_, i) => (
+        <span key={i} className="h-5 w-2.5 bg-current" />
+      ))}
+    </span>
   );
 }
 
@@ -161,30 +174,34 @@ export function AttackerPanel({ data, siege, act, remote = false }: PanelProps) 
             <h3 className="font-display text-2xl leading-none">{route.name}</h3>
             <ActionButton
               enabled={canAttack}
+              label={t.costs(t.attack, points(SIEGE_CONFIG.attackCost))}
               onPress={() => act({ type: 'launch', routeId: route.id, feint: false })}
               className={`min-h-12 flex-1 px-3 ${
                 canAttack ? 'border-attack bg-attack text-navy-950 active:brightness-90' : off
               }`}
             >
               <span className="flex items-center justify-between gap-3">
-                <span className="font-display text-2xl whitespace-nowrap">
-                  {t.attack(points(SIEGE_CONFIG.attackCost))}
+                <span className="font-display text-2xl whitespace-nowrap">{t.attack}</span>
+                <span className="flex items-center gap-2">
+                  <Cost value={points(SIEGE_CONFIG.attackCost)} />
+                  {!remote && <Key label={ATTACK_KEYS[i]} />}
                 </span>
-                {!remote && <Key label={ATTACK_KEYS[i]} />}
               </span>
             </ActionButton>
             <ActionButton
               enabled={canFeint}
+              label={t.costs(t.feint, points(SIEGE_CONFIG.feintCost))}
               onPress={() => act({ type: 'launch', routeId: route.id, feint: true })}
               className={`min-h-12 flex-1 px-3 ${
                 canFeint ? 'border-attack bg-navy-950 text-attack active:bg-navy-800' : off
               }`}
             >
               <span className="flex items-center justify-between gap-3">
-                <span className="font-display text-2xl whitespace-nowrap">
-                  {t.feint(points(SIEGE_CONFIG.feintCost))}
+                <span className="font-display text-2xl whitespace-nowrap">{t.feint}</span>
+                <span className="flex items-center gap-2">
+                  <Cost value={points(SIEGE_CONFIG.feintCost)} />
+                  {!remote && <Key label={FEINT_KEYS[i]} />}
                 </span>
-                {!remote && <Key label={FEINT_KEYS[i]} />}
               </span>
             </ActionButton>
           </div>

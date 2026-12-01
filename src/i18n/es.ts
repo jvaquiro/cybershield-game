@@ -128,8 +128,12 @@ export const es = {
     perfectBlocks: (count: number) =>
       count === 1 ? '1 bloqueo perfecto' : `${count} bloqueos perfectos`,
     controlCost: (cost: number) => `Cada control cuesta ${cost}`,
-    attack: (cost: number) => `Atacar · ${cost}`,
-    feint: (cost: number) => `Señuelo · ${cost}`,
+    attack: 'Atacar',
+    feint: 'Señuelo',
+    costs: (action: string, cost: number) => `${action}, cuesta ${cost} de energía`,
+    deliveredTitle: 'Energía entregada',
+    fromTo: (before: number, after: number) => `De ${before} a ${after}`,
+    totalRisk: (before: number, after: number) => `Riesgo total: de ${before} a ${after}`,
     ends: {
       blocked: '¡Bloqueado!',
       perfect: '¡Perfecto!',
@@ -156,7 +160,7 @@ export const es = {
     analysisTitle: 'Análisis de CyberShield',
     backToResult: 'Ver resultado',
     matchRisk: 'Riesgo de los ataques',
-    matchRiskHint: 'Sin defensas → con tus defensas',
+    matchRiskHint: 'Sin defensas y con tus defensas',
     bestControl: 'Tu mejor control',
     bestControlDetail: (blocks: number, risk: number) =>
       `${blocks === 1 ? '1 bloqueo' : `${blocks} bloqueos`}: evitó ${risk} de riesgo`,
@@ -171,7 +175,6 @@ export const es = {
   },
 
   lan: {
-    title: 'Duelo en tres pantallas',
     scan: 'Escaneen su código con la tableta o el celular',
     otherAddress: 'Usar otra red',
     noNetwork: 'Este computador no está conectado a ninguna red',
@@ -190,6 +193,7 @@ export const es = {
     busy: 'Ya hay otro dispositivo en este puesto',
     replaced: 'Este puesto quedó libre en la pantalla grande',
     reconnect: 'Volver a conectar',
+    oneReady: (role: string) => `El ${role.toLowerCase()} pide revancha`,
     lookUp: 'Mira la pantalla grande',
     won: '¡Ganaste!',
     lostMatch: 'Perdiste',

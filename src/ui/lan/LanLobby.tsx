@@ -4,11 +4,12 @@ import type { MatchFlow } from '../../net/matchFlow';
 import type { PlayerRole } from '../../net/protocol';
 import { Button } from '../components/Button';
 import { QrCode } from '../components/QrCode';
+import type { LanStatus } from '../hooks/useLan';
 import { RoleIcon } from '../components/RoleIcon';
 
 interface LanLobbyProps {
   flow: MatchFlow;
-  online: boolean;
+  status: LanStatus;
   onFree: (role: PlayerRole) => void;
 }
 
@@ -31,79 +32,68 @@ function useAddresses(online: boolean): string[] | null {
   return urls;
 }
 
-function Seat({
-  role,
-  base,
-  flow,
-  onFree,
-}: {
+interface SeatProps {
   role: PlayerRole;
   base: string | undefined;
   flow: MatchFlow;
   onFree: (role: PlayerRole) => void;
-}) {
+}
+
+function Seat({ role, base, flow, onFree }: SeatProps) {
   const t = es.lan;
-  const defender = role === 'defender';
   const connected = flow.connected[role];
   const url = base ? `${base}/?role=${role}` : null;
   let state: string = t.waitingDevice;
-  if (flow.ready[role]) state = `✓ ${t.ready}`;
+  if (flow.ready[role]) state = t.ready;
   else if (connected) state = t.connected;
   return (
     <section
-      className={`flex min-h-0 flex-col items-center gap-3 rounded-md border-2 bg-navy-900/90 px-6 py-4 ${
-        defender ? 'border-blocked' : 'border-attack'
+      className={`flex items-center gap-6 p-4 ${
+        role === 'defender' ? 'bg-blocked text-navy-950' : 'bg-attack text-navy-950'
       }`}
     >
-      <div className="flex items-center gap-4">
-        <RoleIcon role={role} className="h-16" />
-        <h2 className={`text-5xl ${defender ? 'text-blocked' : 'text-attack'}`}>
-          {es.roles[role]}
-        </h2>
-      </div>
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        {connected ? (
-          <RoleIcon role={role} className="h-full max-h-64" />
+      <div className="flex size-52 shrink-0 items-center justify-center bg-navy-950">
+        {connected || !url ? (
+          <RoleIcon role={role} className="size-36" />
         ) : (
-          url && <QrCode text={url} className="h-full max-h-96 rounded-md" />
+          <QrCode text={url} className="size-52" />
         )}
       </div>
-      <p
-        role="status"
-        className={`text-3xl font-bold ${connected ? 'text-blocked' : 'text-text-muted'}`}
-      >
-        {state}
-      </p>
-      <div className="flex min-h-14 items-center">
+      <div className="flex min-w-0 flex-col items-start gap-2">
+        <h2 className="text-6xl leading-none">{es.roles[role]}</h2>
+        <p role="status" className="text-3xl leading-tight">
+          {state}
+        </p>
         {connected ? (
           <Button variant="secondary" onClick={() => onFree(role)} className="text-xl">
             {t.free}
           </Button>
         ) : (
-          url && <p className="text-xl text-text-muted select-text">{url}</p>
+          url && <p className="text-lg break-all select-text">{url.replace('http://', '')}</p>
         )}
       </div>
     </section>
   );
 }
 
-/** QR codes to join. The match starts when both devices say they are ready. */
-export function LanLobby({ flow, online, onFree }: LanLobbyProps) {
+/** Title over the lit city, and one QR code per player. */
+export function LanLobby({ flow, status, onFree }: LanLobbyProps) {
+  const online = status === 'online';
   const t = es.lan;
   const urls = useAddresses(online);
   const [index, setIndex] = useState(0);
   const base = urls?.[index % Math.max(urls.length, 1)];
 
   let hint: string = t.scan;
-  if (!online) hint = t.serverLost;
+  if (status === 'connecting') hint = t.connecting;
+  else if (!online) hint = t.serverLost;
   else if (urls?.length === 0) hint = t.noNetwork;
 
   return (
-    <main className="flex h-dvh flex-col gap-4 px-6 pt-4 pb-4">
-      <header className="flex items-center justify-between gap-6">
-        <div>
-          <h1 className="text-5xl leading-none text-cyan-accent">{t.title}</h1>
-          <p className={`mt-2 text-2xl ${online ? 'text-text-muted' : 'text-attack'}`}>{hint}</p>
+    <main className="absolute inset-0 flex flex-col justify-between">
+      <header className="flex items-start justify-between gap-6 px-10 pt-8">
+        <div className="scene-shadow">
+          <h1 className="text-[7rem] leading-[0.85] tracking-tight">{es.appTitle}</h1>
         </div>
         {urls && urls.length > 1 && (
           <Button variant="secondary" onClick={() => setIndex((value) => value + 1)}>
@@ -111,9 +101,16 @@ export function LanLobby({ flow, online, onFree }: LanLobbyProps) {
           </Button>
         )}
       </header>
-      <div className="grid min-h-0 flex-1 grid-cols-2 gap-5 pb-12">
-        <Seat role="attacker" base={base} flow={flow} onFree={onFree} />
-        <Seat role="defender" base={base} flow={flow} onFree={onFree} />
+      <div>
+        <p
+          className={`px-10 py-3 text-3xl ${status === 'lost' ? 'bg-attack text-navy-950' : 'scene-shadow'}`}
+        >
+          {hint}
+        </p>
+        <div className="grid grid-cols-2">
+          <Seat role="defender" base={base} flow={flow} onFree={onFree} />
+          <Seat role="attacker" base={base} flow={flow} onFree={onFree} />
+        </div>
       </div>
     </main>
   );

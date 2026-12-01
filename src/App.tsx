@@ -112,7 +112,10 @@ export default function App() {
         <DataErrorScreen errors={loadResult.errors} />
       )}
       {/* Controllers have no room for it; the big screen shows it. */}
-      {showPlaceholderBadge && (lanRole === null || lanRole === 'display') && <PlaceholderBadge />}
+      {showPlaceholderBadge && lanRole === null && <PlaceholderBadge />}
+      {showPlaceholderBadge && lanRole === 'display' && (
+        <PlaceholderBadge className="top-24 right-4" />
+      )}
     </>
   );
 }

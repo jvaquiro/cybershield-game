@@ -160,16 +160,11 @@ export function LanPlayer({ data, role }: { data: SubstationData; role: PlayerRo
           <RoleIcon role={role} className="h-16" />
           <h1 className={`text-5xl ${color}`}>{es.roles[role]}</h1>
         </div>
-        <ul className="flex max-w-xl flex-col gap-2 text-left text-xl">
+        <div className="flex max-w-xl flex-col gap-2 text-xl">
           {es.siege.rules[role].map((rule) => (
-            <li key={rule} className="flex gap-3">
-              <span aria-hidden="true" className={color}>
-                ▸
-              </span>
-              {rule}
-            </li>
+            <p key={rule}>{rule}</p>
           ))}
-        </ul>
+        </div>
         {readyButton(es.siege.ready)}
       </Centered>
     );

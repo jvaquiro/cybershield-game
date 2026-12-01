@@ -2,18 +2,18 @@
 
 /* Colors mirror src/ui/theme.ts (single source of truth). theme.test.ts checks they match. */
 @theme {
-  --color-navy-950: #06101f;
-  --color-navy-900: #0b1a33;
-  --color-navy-800: #13284d;
-  --color-navy-700: #1f3d70;
-  --color-cyan-accent: #38d9f5;
-  --color-attack: #ff4b55;
-  --color-blocked: #2fe39a;
-  --color-city-light: #ffc04a;
-  --color-city-off: #1a2436;
-  --color-dim: #4a5b78;
-  --color-text: #e8eef8;
-  --color-text-muted: #93a5c2;
+  --color-navy-950: #141f35;
+  --color-navy-900: #1c2a44;
+  --color-navy-800: #283a5a;
+  --color-navy-700: #4a5f83;
+  --color-cyan-accent: #f3ead7;
+  --color-attack: #ef5340;
+  --color-blocked: #62c489;
+  --color-city-light: #ffb14a;
+  --color-city-off: #2a3550;
+  --color-dim: #7384a1;
+  --color-text: #f3ead7;
+  --color-text-muted: #b3bdcd;
   /* DIN-style lettering, as on equipment nameplates. Bahnschrift ships with Windows 10/11;
      sans-serif-condensed is Roboto Condensed on Android tablets. No web fonts: works offline. */
   --font-sans:
@@ -34,11 +34,6 @@ body {
   margin: 0;
   min-height: 100vh;
   background-color: var(--color-navy-950);
-  /* Faint ruled grid, like the back panel of a mimic board. */
-  background-image:
-    linear-gradient(rgb(56 217 245 / 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(56 217 245 / 0.045) 1px, transparent 1px);
-  background-size: 36px 36px;
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -315,4 +310,65 @@ h2,
   .power-flow {
     animation: none;
   }
+}
+
+/* Plates over the 3D scene: engraved equipment labels. */
+.scene-plate {
+  will-change: transform;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+
+.scene-plate-asset {
+  padding: 0.22rem 0.6rem;
+  background: #e8e4da;
+  color: #1b1a17;
+  box-shadow: inset 0 0 0 2px #1b1a17;
+}
+
+.scene-plate-asset.scene-plate-taken {
+  background: #e2412e;
+  color: #fff;
+}
+
+.scene-plate-entry {
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem 0.65rem;
+  background: #1b1a17;
+  color: #e8e4da;
+  border-left: 5px solid #e2412e;
+}
+
+.scene-plate-end {
+  z-index: 2;
+  padding: 0.2rem 0.8rem;
+  font-size: 2.2rem;
+  color: #1b1a17;
+  background: #e8e4da;
+}
+
+.scene-plate-blocked {
+  background: #55b87a;
+}
+
+.scene-plate-perfect {
+  background: #f2c230;
+  font-size: 2.8rem;
+}
+
+.scene-plate-faded {
+  background: #6d767c;
+  color: #fff;
+}
+
+.scene-plate-breached {
+  background: #e2412e;
+  color: #fff;
+  font-size: 2.8rem;
+}
+
+.scene-shadow {
+  text-shadow: 0 3px 14px rgb(10 14 24 / 0.75);
 }

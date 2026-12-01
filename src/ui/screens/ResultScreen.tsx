@@ -157,10 +157,7 @@ export function ResultScreen({ data, selected, onRetry, onHome }: ResultScreenPr
           style={{ gridTemplateColumns: `repeat(${r.rows.length}, minmax(0, 1fr))` }}
         >
           {r.rows.map(({ route, result, before, after, cityOn }) => (
-            <section
-              key={route.id}
-              className="flex flex-col gap-1 rounded-md border border-navy-700 bg-navy-900/90 px-5 pt-3 pb-4"
-            >
+            <section key={route.id} className="flex flex-col gap-1 bg-navy-800 px-5 pt-3 pb-4">
               <h2 className="text-3xl leading-tight">{route.name}</h2>
               <p className="text-text-muted">{t.cityScenario(route.entry)}</p>
               <CityLights onPercent={cityOn} heightClass="h-28" caption={false} />
@@ -171,10 +168,7 @@ export function ResultScreen({ data, selected, onRetry, onHome }: ResultScreenPr
                   {t.cityOn(cityOn)}
                 </p>
                 <p className="text-text-muted">
-                  {`${t.routeRisk}: `}
-                  <span className="font-bold text-text">{before}</span>
-                  {' → '}
-                  <span className="font-bold text-attack">{after}</span>
+                  {`${t.routeRisk}: ${es.siege.fromTo(before, after).toLowerCase()}`}
                 </p>
               </div>
               <RouteStatus result={result} controlName={r.controlName(result.blockingControlId)} />
@@ -183,12 +177,10 @@ export function ResultScreen({ data, selected, onRetry, onHome }: ResultScreenPr
         </div>
 
         <div className="grid flex-1 grid-cols-2 gap-4">
-          <section className="flex flex-col justify-center gap-2 rounded-md border border-navy-700 bg-navy-900/90 px-5 py-3">
+          <section className="flex flex-col justify-center gap-2 bg-navy-800 px-5 py-3">
             <h2 className="text-2xl text-text-muted">{t.totalRisk}</h2>
             <p className="font-display text-6xl leading-none">
-              <span>{r.risk.before}</span>
-              <span className="text-text-muted">{' → '}</span>
-              <span className="text-attack">{r.risk.after}</span>
+              {es.siege.fromTo(r.risk.before, r.risk.after)}
             </p>
             <RiskMeter before={r.risk.before} after={r.risk.after} />
             <p className="text-2xl font-bold text-blocked">
@@ -197,8 +189,8 @@ export function ResultScreen({ data, selected, onRetry, onHome }: ResultScreenPr
           </section>
 
           <section
-            className={`flex flex-col justify-center gap-1 rounded-md border-2 px-5 py-3 ${
-              matches ? 'border-blocked bg-blocked/10' : 'border-cyan-accent bg-navy-900/90'
+            className={`flex flex-col justify-center gap-1 rounded-xs border-2 px-5 py-3 ${
+              matches ? 'border-blocked bg-blocked/10' : 'border-transparent bg-navy-800'
             }`}
           >
             <h2 className="text-2xl text-text-muted">{t.recommendation}</h2>

@@ -235,7 +235,7 @@ The offline file must open by double-clicking it in Chrome or Edge with no inter
 
 ## 9. Visual style
 
-- Control-room look: dark navy background, cyan accents, red for attack, green for blocked, warm yellow for city lights.
+- Dusk over a scale model of an Andean city and its substation: dusk-blue panels, bone lettering, signal red for attack, lamp green for blocked, sodium yellow for city lights and main actions. Equipment vocabulary (name plates, caution stripes, panel meter). No glows, background grids, decorative borders or arrows in text.
 - Define every color once in `ui/theme.ts`.
 - One idea per screen; no long paragraphs. Info cards: two lines maximum.
 

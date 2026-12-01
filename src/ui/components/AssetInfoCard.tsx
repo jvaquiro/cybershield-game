@@ -53,8 +53,7 @@ function AssetDetails({ asset, children }: { asset: Asset; children?: ReactNode 
   );
 }
 
-const cardClass =
-  'rounded-md border-2 border-cyan-accent bg-navy-900 shadow-[0_0_60px_-20px_var(--color-cyan-accent)]';
+const cardClass = 'border-2 border-cyan-accent bg-navy-900';
 
 interface AssetInfoCardProps {
   asset: Asset;

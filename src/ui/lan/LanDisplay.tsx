@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type RefObject } from 'react';
 import type { SubstationData } from '../../data/schema';
-import { siegeReport } from '../../engine/siege';
+import { createSiege, siegeReport } from '../../engine/siege';
 import { es } from '../../i18n/es';
 import type { LanClient } from '../../net/lanClient';
 import {
-  bothConnected,
   flowReducer,
   initialFlow,
   shownPhase,
@@ -22,7 +21,8 @@ import {
 import { Button } from '../components/Button';
 import { MuteButton } from '../components/MuteButton';
 import { SiegeStage } from '../components/SiegeStage';
-import { useLan } from '../hooks/useLan';
+import { SiegeStage3D } from '../components/SiegeStage3D';
+import { useLan, type LanStatus } from '../hooks/useLan';
 import { useSiege } from '../hooks/useSiege';
 import { useSiegeSounds } from '../hooks/useSiegeSounds';
 import {
@@ -41,6 +41,7 @@ import {
   type SiegeAction,
 } from '../logic/siege';
 import { loadMuted } from '../logic/sound';
+import { Scene3D, type SceneFeed } from '../three/Scene3D';
 import { LanLobby } from './LanLobby';
 import { LanOutcome } from './LanOutcome';
 
@@ -54,12 +55,23 @@ interface LanMatchProps {
   client: RefObject<LanClient | null>;
   /** Filled with the function that applies a player's action to this match. */
   actRef: RefObject<((action: SiegeAction) => void) | null>;
-  online: boolean;
+  status: LanStatus;
   onFree: (role: PlayerRole) => void;
+  /** What the 3D scene draws, or null when it is not available. */
+  feedRef: RefObject<SceneFeed> | null;
 }
 
 /** One match. Remounted for every new match, so each starts from a fresh siege. */
-function LanMatch({ data, flow, dispatch, client, actRef, online, onFree }: LanMatchProps) {
+function LanMatch({
+  data,
+  flow,
+  dispatch,
+  client,
+  actRef,
+  status,
+  onFree,
+  feedRef,
+}: LanMatchProps) {
   const [muted, setMuted] = useState(loadMuted);
   const phase = shownPhase(flow);
   const { siege, drawTime, act } = useSiege(data, phase === 'match');
@@ -91,6 +103,16 @@ function LanMatch({ data, flow, dispatch, client, actRef, online, onFree }: LanM
     return () => window.clearTimeout(timer);
   }, [flow.phase, someoneReady, dispatch]);
 
+  useEffect(() => {
+    if (!feedRef) return;
+    if (flow.phase === 'outcome') {
+      // Attacks that were still on their way disappear with the match.
+      feedRef.current = { siege: { ...siege, intrusions: [] }, drawTime, mood: 'result' };
+    } else {
+      feedRef.current = { siege, drawTime, mood: flow.phase === 'lobby' ? 'lobby' : 'match' };
+    }
+  }, [feedRef, siege, drawTime, flow.phase]);
+
   // Every change of the match or the session goes to the players.
   useEffect(() => {
     let summary: MatchSummary | null = null;
@@ -121,40 +143,39 @@ function LanMatch({ data, flow, dispatch, client, actRef, online, onFree }: LanM
     });
   }, [siege, flow, phase, data, client]);
 
-  if (flow.phase === 'lobby') return <LanLobby flow={flow} online={online} onFree={onFree} />;
+  if (flow.phase === 'lobby') return <LanLobby flow={flow} status={status} onFree={onFree} />;
   if (flow.phase === 'outcome') {
     return <LanOutcome data={data} siege={siege} flow={flow} />;
   }
   const missing: PlayerRole = flow.connected.attacker ? 'defender' : 'attacker';
-  return (
-    <SiegeStage
-      data={data}
-      siege={siege}
-      drawTime={drawTime}
-      countdown={flow.countdown}
-      actions={
-        <>
-          <MuteButton muted={muted} onChange={setMuted} />
-          <Button
-            variant="secondary"
-            onClick={() => dispatch({ type: 'lobby' })}
-            className="text-xl"
-          >
-            {es.lan.stop}
-          </Button>
-        </>
-      }
-      notice={
-        phase === 'paused' && !bothConnected(flow) ? (
-          <div className="flex flex-col items-center gap-3 text-center">
-            <p className="font-display text-8xl text-city-light">{es.lan.pausedTitle}</p>
-            <p className="text-4xl">{es.lan.paused(es.roles[missing])}</p>
-          </div>
-        ) : undefined
-      }
-    />
+  const shared = {
+    siege,
+    countdown: flow.countdown,
+    actions: (
+      <>
+        <MuteButton muted={muted} onChange={setMuted} />
+        <Button variant="secondary" onClick={() => dispatch({ type: 'lobby' })} className="text-xl">
+          {es.lan.stop}
+        </Button>
+      </>
+    ),
+    notice:
+      phase === 'paused' ? (
+        <div className="flex flex-col items-center gap-3 bg-navy-950/85 px-16 py-8 text-center">
+          <p className="font-display text-8xl text-city-light">{es.lan.pausedTitle}</p>
+          <p className="text-4xl">{es.lan.paused(es.roles[missing])}</p>
+        </div>
+      ) : undefined,
+  };
+  return feedRef ? (
+    <SiegeStage3D {...shared} />
+  ) : (
+    <SiegeStage {...shared} data={data} drawTime={drawTime} />
   );
 }
+
+/** ?3d=off forces the flat board. */
+const flatRequested = () => new URLSearchParams(window.location.search).get('3d') === 'off';
 
 /** Big screen of the three-screen mode. It runs the match; the players' devices only control it. */
 export function LanDisplay({ data }: { data: SubstationData }) {
@@ -194,16 +215,23 @@ export function LanDisplay({ data }: { data: SubstationData }) {
   );
   const { status, client } = useLan('display', onMessage);
 
+  const [flat, setFlat] = useState(flatRequested);
+  const feedRef = useRef<SceneFeed>({ siege: createSiege(data), drawTime: 0, mood: 'lobby' });
+
   return (
-    <LanMatch
-      key={flow.matchId}
-      data={data}
-      flow={flow}
-      dispatch={dispatch}
-      client={client}
-      actRef={actRef}
-      online={status === 'online'}
-      onFree={(role) => client.current?.send({ type: 'kick', role })}
-    />
+    <div className="relative h-dvh overflow-hidden">
+      {!flat && <Scene3D data={data} feed={feedRef} onFail={() => setFlat(true)} />}
+      <LanMatch
+        key={flow.matchId}
+        data={data}
+        flow={flow}
+        dispatch={dispatch}
+        client={client}
+        actRef={actRef}
+        status={status}
+        onFree={(role) => client.current?.send({ type: 'kick', role })}
+        feedRef={flat ? null : feedRef}
+      />
+    </div>
   );
 }

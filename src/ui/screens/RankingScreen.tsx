@@ -21,7 +21,7 @@ export function RankingScreen({ ranking, onClear, onBack }: RankingScreenProps) 
   return (
     <ScreenLayout
       title={t.title}
-      hint={`${t.duels(ranking.duels)} · ${t.citiesSaved(ranking.citiesSaved)}`}
+      hint={`${t.duels(ranking.duels)}, ${t.citiesSaved(ranking.citiesSaved)}`}
       footer={
         <>
           <Button

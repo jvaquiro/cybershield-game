@@ -10,7 +10,7 @@ interface SiegeBriefingScreenProps {
   onExit: () => void;
 }
 
-/** Rules for both sides; the match starts when both players are ready. */
+/** Each player has half of the screen; the match starts when both are ready. */
 export function SiegeBriefingScreen({ onStart, onExit }: SiegeBriefingScreenProps) {
   const t = es.siege;
   const [ready, setReady] = useState<Record<Role, boolean>>({ defender: false, attacker: false });
@@ -21,53 +21,47 @@ export function SiegeBriefingScreen({ onStart, onExit }: SiegeBriefingScreenProp
     if (next.defender && next.attacker) onStart();
   };
 
-  const side = (role: Role) => {
-    const defender = role === 'defender';
-    return (
-      <section
-        className={`flex flex-col items-center justify-between gap-4 rounded-md border-2 bg-navy-900/90 px-6 py-5 ${
-          defender ? 'border-blocked' : 'border-attack'
-        }`}
-      >
-        <div className="flex items-center gap-4">
-          <RoleIcon role={role} className="h-20" />
-          <h2 className={`text-5xl ${defender ? 'text-blocked' : 'text-attack'}`}>
-            {es.roles[role]}
-          </h2>
-        </div>
-        <ul className="flex flex-col gap-4 text-2xl leading-snug">
-          {t.rules[role].map((rule) => (
-            <li key={rule} className="flex gap-3">
-              <span aria-hidden="true" className={defender ? 'text-blocked' : 'text-attack'}>
-                ▸
-              </span>
-              {rule}
-            </li>
-          ))}
-        </ul>
-        <Button
-          onClick={() => confirm(role)}
-          disabled={ready[role]}
-          className="min-h-16 w-full text-3xl"
+  const side = (role: Role) => (
+    <section
+      className={`flex flex-col justify-between min-h-0 gap-3 px-10 pt-5 pb-16 ${
+        role === 'defender' ? 'bg-navy-800' : 'bg-navy-950'
+      }`}
+    >
+      <div className="flex items-center gap-5">
+        <RoleIcon role={role} className="h-18" />
+        <h2
+          className={`text-6xl leading-none ${role === 'defender' ? 'text-blocked' : 'text-attack'}`}
         >
-          {ready[role] ? t.waiting : t.ready}
-        </Button>
-      </section>
-    );
-  };
+          {es.roles[role]}
+        </h2>
+      </div>
+      <div className="flex max-w-xl flex-col gap-3 text-2xl leading-snug">
+        {t.rules[role].map((rule) => (
+          <p key={rule}>{rule}</p>
+        ))}
+      </div>
+      <Button
+        onClick={() => confirm(role)}
+        disabled={ready[role]}
+        className="min-h-16 w-full text-3xl"
+      >
+        {ready[role] ? t.waiting : t.ready}
+      </Button>
+    </section>
+  );
 
   return (
-    <main className="flex h-dvh flex-col gap-4 px-6 pt-4 pb-4">
-      <header className="flex items-center justify-between gap-6">
+    <main className="flex h-dvh flex-col">
+      <header className="flex items-center justify-between gap-6 bg-navy-900 px-10 py-4">
         <div>
-          <h1 className="text-5xl leading-none text-cyan-accent">{t.briefingTitle}</h1>
+          <h1 className="text-5xl leading-none">{t.briefingTitle}</h1>
           <p className="mt-2 text-2xl text-text-muted">{t.goal}</p>
         </div>
         <Button variant="secondary" onClick={onExit}>
           {t.exit}
         </Button>
       </header>
-      <div className="grid min-h-0 flex-1 grid-cols-2 gap-5 pb-12">
+      <div className="grid min-h-0 flex-1 grid-cols-2">
         {side('defender')}
         {side('attacker')}
       </div>
