@@ -24,9 +24,10 @@ The technical data (assets, attack routes, controls, probability and impact valu
 ### Stage 2 — 1 vs 1 game layer (deadline: Dec 5, 2026)
 
 - Two players on one device: defender and attacker.
-- Secret turns with a "pass the device" screen ("Atacante, voltéate").
-- The defender secretly picks 1 control; then the attacker secretly picks 1 route (like a penalty kick).
-- If the chosen control blocks a step of the chosen route, the attack stops there; otherwise it reaches the process level.
+- Live siege of 60 s: both play at the same time (multitouch tablet or shared keyboard), no secret turns.
+- The attacker spends energy on real attacks or cheaper feints, which look the same until they vanish.
+- The defender spends energy to raise any control for a few seconds; it blocks its steps while active and then recharges.
+- Each attack turns the city off by `outcomes`; operators restore it. The attacker wins if the accumulated blackout uses up the city's endurance; otherwise the defender wins.
 - Animated attack moving down the levels; city lights turning off according to the deepest level reached.
 - Final screen with the risk calculation and CyberShield's recommendation.
 - Kiosk mode: return to the start screen after 30 s of inactivity.
@@ -202,9 +203,10 @@ All functions are pure and fully unit tested.
 - `routeRisk(route, selectedControls, assets)` = sum of `assetRisk` of the assets the attacker reaches on that route (`assets` is needed to look up probability and impact).
 - `totalRisk(data, selectedControlIds)` = sum of `routeRisk` over all routes. An asset shared by two routes counts once per route that reaches it, because each route is a separate attack scenario. Total risk "before" uses no controls. (With the current data: before = 34 + 29 = 63.)
 - `riskReduction` = before − after, also as a percentage.
-- `cityOffPercent(data, selectedControlIds)` is computed **per route**: for each route, the `outcomes` value for the deepest level that route reaches (0 if it reaches no asset). Each route is a separate scenario ("if the attacker enters this way"), never the worst route overall, which would always give 0 % lit with budget 1. Stage 1 shows one skyline per route with `100 − cityOffPercent` lit; Stage 2 uses the chosen route only (via `duel`).
+- `cityOffPercent(data, selectedControlIds)` is computed **per route**: for each route, the `outcomes` value for the deepest level that route reaches (0 if it reaches no asset). Each route is a separate scenario ("if the attacker enters this way"), never the worst route overall, which would always give 0 % lit with budget 1. Stage 1 shows one skyline per route with `100 − cityOffPercent` lit; Stage 2 applies `outcomes` to each live attack.
 - `recommend(data, budget)` evaluates every combination of `budget` controls (brute force; with the current data, 4 combinations) and returns the one with the lowest total risk. Ties: prefer the combination that blocks more routes, then the one that blocks earlier (lower `stepIndex`), then alphabetical order of ids.
-- Stage 2 (1 vs 1): `duel(data, controlId, routeId)` simulates only the chosen route with the chosen control and returns the assets reached, the deepest level and `cityOffPercent`.
+- Stage 2 (1 vs 1): `engine/siege.ts` runs the live match in fixed integer ticks (pure and deterministic). `SIEGE_CONFIG` holds game balance only, never technical data. `siegeReport` gives the risk of the attacks without and with the defenses.
+- `duel(data, controlId, routeId)` simulates only the chosen route with the chosen control and returns the assets reached, the deepest level and `cityOffPercent`.
 
 Tests must cover: no controls, a route blocked at stepIndex 0, a route blocked late, a control that does not touch the chosen route, ties in `recommend`, and invalid data rejected by the schema.
 

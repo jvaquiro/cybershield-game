@@ -203,40 +203,10 @@ export function computeMapLayout(data: SubstationData): MapLayout {
   };
 }
 
-export interface AttackPath {
-  points: Point[];
-  /** Arrival time of each point, in attack steps (step k reaches route.steps[k - 1]). */
-  times: number[];
-}
-
 /** Fraction of a step the attacker needs to reach a blocking point (middle of the segment). */
 export const BLOCK_ARRIVAL = 0.6;
 
-/**
- * Path of the attacker token: from the entry point through the center of every reached asset,
- * ending in the middle of the blocked segment when a control stops the route.
- */
-export function attackPath(
-  layout: MapLayout,
-  routeId: string,
-  reachedAssetIds: readonly string[],
-  blockedAt: number | null,
-): AttackPath {
-  const route = layout.routes.find((item) => item.routeId === routeId);
-  if (!route) throw new Error(`Unknown route id: ${routeId}`);
-  const points: Point[] = [route.segments[0]!.from];
-  const times = [0];
-  reachedAssetIds.forEach((id, k) => {
-    const box = layout.assets[id];
-    if (!box) throw new Error(`Unknown asset id: ${id}`);
-    points.push({ x: box.x, y: box.y });
-    times.push(k + 1);
-  });
-  if (blockedAt !== null) {
-    const segment = route.segments[blockedAt];
-    if (!segment) throw new Error(`Invalid stepIndex ${blockedAt} on route ${routeId}`);
-    points.push({ x: (segment.from.x + segment.to.x) / 2, y: (segment.from.y + segment.to.y) / 2 });
-    times.push(blockedAt + BLOCK_ARRIVAL);
-  }
-  return { points, times };
+/** Middle of a segment: where a control stops the attack. */
+export function segmentMidpoint({ from, to }: Segment): Point {
+  return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
 }

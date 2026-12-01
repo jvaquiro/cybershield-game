@@ -26,7 +26,7 @@ The team edits only `src/data/subestacion.json`. Current values are placeholders
 
 ## Game modes
 
-- **Duelo 1 vs 1** (Stage 2): two players share one device. The defender secretly picks a control, then the attacker secretly picks a route; the attack is animated and the city lights go off by the deepest Purdue level reached. The final screens show the risk and CyberShield's recommendation.
+- **Duelo 1 vs 1** (Stage 2): a live 60 s siege on one device. The attacker (right side, keys `I`/`O` attack, `K`/`L` feint) launches intrusions; the defender (left side, keys `1`–`4`) raises controls in time. Both can touch the screen at once. The final screens show the risk and CyberShield's recommendation. Game balance lives in `SIEGE_CONFIG` (`src/engine/siege.ts`).
 - **Simulación** (Stage 1): pick controls and compare the risk before and after with CyberShield's recommendation.
 - **Ranking**: cities saved per defender, stored in the browser's local storage of the device.
 

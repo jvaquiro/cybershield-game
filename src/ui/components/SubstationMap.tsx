@@ -1,15 +1,12 @@
 import { useMemo, useRef } from 'react';
-import { m, useReducedMotion } from 'motion/react';
 import type { SubstationData } from '../../data/schema';
 import type { RouteResult } from '../../engine/simulation';
 import { es } from '../../i18n/es';
 import {
-  attackPath,
   BLOCK_ARRIVAL,
   computeMapLayout,
   ENTRY_LINE_HEIGHT,
   wrapText,
-  type AttackPath,
   type Segment,
 } from '../logic/mapLayout';
 import { colors, mapGeometry as g } from '../theme';
@@ -22,16 +19,12 @@ interface SubstationMapProps {
   onAssetTap?: (assetId: string) => void;
   /** Mouse over an asset (with its screen box), or null when the mouse leaves it. */
   onAssetHover?: (assetId: string | null, anchor?: DOMRect) => void;
-  /** Seconds between two consecutive attack steps in the result animation. */
-  stepSeconds?: number;
-  /** Draw a token that moves along each attacked route (Stage 2). */
-  showAttacker?: boolean;
+  /** Narrow level rail with only the level numbers (Stage 2). */
+  compact?: boolean;
 }
 
-/** Default seconds between two consecutive attack steps (Stage 1 result). */
+/** Seconds between two consecutive attack steps in the result animation. */
 const STEP_SECONDS = 0.5;
-/** Width of the Purdue level rail drawn left of the layout (viewBox units). */
-const RAIL = 236;
 
 type SegmentState = 'idle' | 'attack' | 'blocked' | 'dim';
 
@@ -46,7 +39,7 @@ function segmentState(
   result: RouteResult | undefined,
   hasResults: boolean,
 ): SegmentState {
-  // With results, a route without one was not attacked (Stage 2 shows only the chosen route).
+  // With results, a route without one was not attacked.
   if (!result) return hasResults ? 'dim' : 'idle';
   if (result.blockedAt === null || segment.index < result.blockedAt) return 'attack';
   return segment.index === result.blockedAt ? 'blocked' : 'dim';
@@ -137,58 +130,14 @@ function SegmentView({ segment, state, stepSeconds }: SegmentViewProps) {
   );
 }
 
-interface AttackerTokenProps {
-  path: AttackPath;
-  stepSeconds: number;
-  /** The token fades out on the block so the green shield shows. */
-  blocked: boolean;
-}
-
-/** Red token that walks the attack path; it stays where the attack ends unless blocked. */
-function AttackerToken({ path, stepSeconds, blocked }: AttackerTokenProps) {
-  const reduced = useReducedMotion();
-  const last = path.points[path.points.length - 1]!;
-  const total = path.times[path.times.length - 1]! * stepSeconds;
-  const animated = !reduced && total > 0;
-  const endOpacity = blocked ? 0 : 1;
-  const opacity = path.points.map((_, i) => (i === path.points.length - 1 ? endOpacity : 1));
-  return (
-    <m.g
-      initial={
-        animated
-          ? { x: path.points[0]!.x, y: path.points[0]!.y, opacity: 1 }
-          : { x: last.x, y: last.y, opacity: endOpacity }
-      }
-      animate={
-        animated
-          ? { x: path.points.map((p) => p.x), y: path.points.map((p) => p.y), opacity }
-          : { x: last.x, y: last.y, opacity: endOpacity }
-      }
-      transition={
-        animated
-          ? {
-              duration: total,
-              times: path.times.map((t) => (t * stepSeconds) / total),
-              ease: 'linear',
-            }
-          : { duration: 0 }
-      }
-      pointerEvents="none"
-    >
-      <circle r={30} fill={colors.attack} fillOpacity={0.25} className="attacker-halo" />
-      <circle r={15} fill={colors.attack} stroke={colors.text} strokeWidth={3} />
-    </m.g>
-  );
-}
-
 export function SubstationMap({
   data,
   results,
   onAssetTap,
   onAssetHover,
-  stepSeconds = STEP_SECONDS,
-  showAttacker = false,
+  compact = false,
 }: SubstationMapProps) {
+  const rail = compact ? g.compactRail : g.rail;
   const layout = useMemo(() => computeMapLayout(data), [data]);
   // A mouse click adds nothing: the hover card already shows the asset. Taps still open the card.
   const lastPointer = useRef<string>('');
@@ -198,14 +147,14 @@ export function SubstationMap({
   const arrival = new Map<string, number>();
   for (const result of results ?? []) {
     result.reachedAssetIds.forEach((id, step) => {
-      const time = (step + 1) * stepSeconds;
+      const time = (step + 1) * STEP_SECONDS;
       arrival.set(id, Math.min(arrival.get(id) ?? Infinity, time));
     });
   }
 
   return (
     <svg
-      viewBox={`0 0 ${layout.width + RAIL} ${layout.height}`}
+      viewBox={`0 0 ${layout.width + rail} ${layout.height}`}
       className="h-full w-full"
       role="img"
       aria-label={es.map.ariaLabel}
@@ -232,7 +181,7 @@ export function SubstationMap({
           <rect
             x={0}
             y={band.top}
-            width={layout.width + RAIL}
+            width={layout.width + rail}
             height={g.bandHeight}
             fill={i % 2 === 0 ? colors.navy900 : colors.navy950}
             fillOpacity={0.85}
@@ -241,7 +190,7 @@ export function SubstationMap({
           {i > 0 && (
             <line
               x1={0}
-              x2={layout.width + RAIL}
+              x2={layout.width + rail}
               y1={band.top}
               y2={band.top}
               stroke={colors.navy700}
@@ -250,38 +199,40 @@ export function SubstationMap({
             />
           )}
           <text
-            x={16}
+            x={compact ? 8 : 16}
             y={band.top + g.bandHeight / 2 + 20}
             fill={colors.cyan}
             fillOpacity={0.9}
-            fontSize={64}
+            fontSize={compact ? 48 : 64}
             className="font-display"
           >
             {band.level}
           </text>
-          <text
-            x={64}
-            y={band.top + g.bandHeight / 2 - 4}
-            fill={colors.textMuted}
-            fontSize={g.labelFontSize}
-          >
-            <tspan x={64}>{es.levelLabel(band.level)}</tspan>
-            <tspan x={64} dy={g.labelFontSize * 1.2} fill={colors.text}>
-              {es.levels[band.level]}
-            </tspan>
-          </text>
+          {!compact && (
+            <text
+              x={64}
+              y={band.top + g.bandHeight / 2 - 4}
+              fill={colors.textMuted}
+              fontSize={g.labelFontSize}
+            >
+              <tspan x={64}>{es.levelLabel(band.level)}</tspan>
+              <tspan x={64} dy={g.labelFontSize * 1.2} fill={colors.text}>
+                {es.levels[band.level]}
+              </tspan>
+            </text>
+          )}
         </g>
       ))}
       <line
-        x1={RAIL - 8}
-        x2={RAIL - 8}
+        x1={rail - 8}
+        x2={rail - 8}
         y1={0}
         y2={layout.height}
         stroke={colors.navy700}
         strokeWidth={2}
       />
 
-      <g transform={`translate(${RAIL} 0)`}>
+      <g transform={`translate(${rail} 0)`}>
         {layout.routes.map((routeLayout) => {
           const result = resultById.get(routeLayout.routeId);
           return routeLayout.segments.map((segment) => (
@@ -289,7 +240,7 @@ export function SubstationMap({
               key={`${routeLayout.routeId}-${segment.index}`}
               segment={segment}
               state={segmentState(segment, result, results !== undefined)}
-              stepSeconds={stepSeconds}
+              stepSeconds={STEP_SECONDS}
             />
           ));
         })}
@@ -315,7 +266,11 @@ export function SubstationMap({
                 strokeWidth={2}
                 strokeDasharray="8 4"
               />
-              <text textAnchor="middle" fontSize={g.labelFontSize}>
+              <text
+                textAnchor="middle"
+                fontSize={compact ? g.fontSize : g.labelFontSize}
+                className={compact ? 'font-display' : undefined}
+              >
                 <tspan
                   x={entry.x}
                   y={top + 9 + ENTRY_LINE_HEIGHT * 0.8}
@@ -406,7 +361,12 @@ export function SubstationMap({
                   style={{ animationDelay: `${reachedAt}s` }}
                 />
               )}
-              <text textAnchor="middle" fontSize={g.fontSize} fontWeight={700} fill={colors.text}>
+              <text
+                textAnchor="middle"
+                fontSize={compact ? g.fontSize + 3 : g.fontSize}
+                fontWeight={700}
+                fill={colors.text}
+              >
                 {lines.map((line, i) => (
                   <tspan
                     key={i}
@@ -420,16 +380,6 @@ export function SubstationMap({
             </g>
           );
         })}
-
-        {showAttacker &&
-          results?.map((result) => (
-            <AttackerToken
-              key={result.routeId}
-              stepSeconds={stepSeconds}
-              path={attackPath(layout, result.routeId, result.reachedAssetIds, result.blockedAt)}
-              blocked={result.blockedAt !== null}
-            />
-          ))}
       </g>
     </svg>
   );

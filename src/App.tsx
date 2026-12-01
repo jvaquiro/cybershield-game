@@ -44,10 +44,15 @@ function Game({ data }: { data: SubstationData }) {
   }, []);
   const secondsLeft = useIdleTimer(kiosk && mode !== 'start', goHome);
 
-  const updateRanking = (next: Ranking) => {
+  const updateRanking = useCallback((next: Ranking) => {
     setRanking(next);
     saveRanking(browserStorage(), next);
-  };
+  }, []);
+  // Stable between renders: the match waits on it to show the result.
+  const finishDuel = useCallback(
+    (saved: boolean) => updateRanking(recordDuel(ranking, saved)),
+    [ranking, updateRanking],
+  );
 
   let screen;
   switch (mode) {
@@ -69,7 +74,7 @@ function Game({ data }: { data: SubstationData }) {
         <DuelFlow
           key={session}
           data={data}
-          onDuelFinished={(saved) => updateRanking(recordDuel(ranking, saved))}
+          onDuelFinished={finishDuel}
           onSaveName={(name) => updateRanking(addSave(ranking, name))}
           onRanking={() => setMode('ranking')}
           onExit={goHome}

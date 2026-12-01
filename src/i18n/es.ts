@@ -13,7 +13,7 @@ export const es = {
   start: {
     subtitle: 'Una ciudad encendida depende de una infraestructura protegida',
     duel: 'Duelo 1 vs 1',
-    duelHint: 'Defensor contra atacante',
+    duelHint: 'Asedio en vivo de 60 segundos',
     simulation: 'Simulación',
     simulationHint: 'Elige una defensa y mide el riesgo',
     ranking: 'Ranking',
@@ -96,64 +96,70 @@ export const es = {
     home: 'Volver al inicio',
   },
 
-  duelSteps: ['Defensa', 'Ataque', 'Resultado'],
-
   roles: {
     defender: 'Defensor',
     attacker: 'Atacante',
   },
 
-  pass: {
-    handTo: (role: string) => `Pasa el dispositivo al ${role.toLowerCase()}`,
-    defenderTitle: 'Turno del defensor',
-    defenderAvoid: 'Atacante, voltéate',
-    attackerTitle: 'Turno del atacante',
-    attackerAvoid: 'Defensor, voltéate',
-    revealTitle: 'Defensa y ataque listos',
-    revealAvoid: 'Miren juntos la pantalla',
+  siege: {
+    briefingTitle: 'Asedio a la subestación',
+    goal: 'Jueguen al mismo tiempo: 60 segundos para salvar o apagar la ciudad',
+    rules: {
+      defender: [
+        'Activa el control con el número del mapa justo antes de que pase el ataque.',
+        'Cada control dura 3 s y luego se recarga.',
+        'Bloquear temprano salva más activos y devuelve energía.',
+      ],
+      attacker: [
+        'Lanza ataques por las rutas hasta llegar a los interruptores.',
+        'Los señuelos se ven iguales, pero desaparecen: hazle gastar energía.',
+        'Deja la ciudad sin luz hasta agotar su resistencia.',
+      ],
+    },
     ready: 'Estoy listo',
-    launch: 'Lanzar ataque',
-    exit: 'Salir del duelo',
-  },
-
-  duel: {
-    defenderTitle: 'Defensor: elige 1 control',
-    defenderHint: 'El atacante no lo verá',
-    attackerTitle: 'Atacante: elige 1 ruta',
-    attackerHint: 'El defensor no la verá',
-    confirm: 'Confirmar en secreto',
-    entry: (entry: string) => `Entra por: ${entry}`,
-    target: (asset: string) => `Meta: ${asset}`,
-    routeAria: (route: string) => `Activos de la ruta ${route}`,
-    attackTitle: 'Ataque en curso',
-    matchup: (control: string, route: string) => `Defensa: ${control} · Ataque: ${route}`,
-    seeResult: 'Ver resultado',
+    waiting: 'Esperando al otro jugador',
+    exit: 'Salir',
+    energy: 'Energía',
+    endurance: 'Resistencia de la ciudad',
+    surge: '¡Energía x2!',
+    controlCost: (cost: number) => `Cada control cuesta ${cost}`,
+    attack: (cost: number) => `Atacar · ${cost}`,
+    feint: (cost: number) => `Señuelo · ${cost}`,
+    ends: {
+      blocked: '¡Bloqueado!',
+      faded: 'Era señuelo',
+      breached: '¡Apagón!',
+    },
     verdicts: {
-      saved: '¡Ciudad salvada!',
-      partial: 'Apagón parcial',
-      blackout: '¡Apagón total!',
+      defender: '¡Ciudad salvada!',
+      attacker: '¡Ciudad apagada!',
     },
     winner: (role: string) => `Gana el ${role.toLowerCase()}`,
-    stoppedAtEntry: (control: string) => `${control} detuvo el ataque en la entrada`,
-    stoppedBefore: (control: string, asset: string) =>
-      `${control} detuvo el ataque antes de ${asset}`,
-    notStopped: (control: string, asset: string) =>
-      `${control} no cubre esta ruta: el ataque llegó a ${asset}`,
-    cityOff: (percent: number) => `Se apagó el ${formatPercent(percent)} de la ciudad`,
+    delivered: (percent: number) => `Energía entregada: ${formatPercent(percent)}`,
+    summary: (blocked: number, attacks: number) =>
+      attacks === 1
+        ? `${blocked} de 1 ataque bloqueado`
+        : `${blocked} de ${attacks} ataques bloqueados`,
+    feintsBlocked: (count: number) =>
+      count === 1 ? 'El defensor cayó en 1 señuelo' : `El defensor cayó en ${count} señuelos`,
     nameLabel: 'Defensor, escribe tu nombre para el ranking',
     namePlaceholder: 'Tu nombre',
     save: 'Guardar',
     savedOk: (name: string) => `${name} sumó una ciudad salvada`,
     analysis: 'Ver análisis',
     analysisTitle: 'Análisis de CyberShield',
-    backToDuel: 'Ver duelo',
-    thisRoute: (route: string) => `Riesgo de ${route}`,
-    bestForRoute: 'Contra esta ruta',
-    bestForRouteMatch: 'Elegiste el mejor control contra esta ruta.',
-    bestForRouteOther: (control: string, risk: number) =>
-      `El mejor era ${control}: deja un riesgo de ${risk}.`,
-    overall: 'Sin saber la ruta',
-    rematch: 'Revancha',
+    backToResult: 'Ver resultado',
+    matchRisk: 'Riesgo de los ataques',
+    matchRiskHint: 'Sin defensas → con tus defensas',
+    bestControl: 'Tu mejor control',
+    bestControlDetail: (blocks: number, risk: number) =>
+      `${blocks === 1 ? '1 bloqueo' : `${blocks} bloqueos`}: evitó ${risk} de riesgo`,
+    noBlocks: 'Ningún control bloqueó un ataque',
+    recommendation: (budget: number) =>
+      budget === 1
+        ? 'Si solo pudieras instalar 1 control'
+        : `Si solo pudieras instalar ${budget} controles`,
+    rematch: 'Revancha: cambien de rol',
     home: 'Inicio',
     ranking: 'Ranking',
   },

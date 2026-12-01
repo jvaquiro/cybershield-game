@@ -41,6 +41,9 @@ export const sizes = {
 export const mapGeometry = {
   width: 1000,
   bandHeight: 112,
+  /** Purdue level rail drawn left of the map; the compact one has only the numbers. */
+  rail: 236,
+  compactRail: 44,
   cardWidth: 210,
   cardHeight: 64,
   cardMinGap: 24,
