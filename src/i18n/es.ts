@@ -106,9 +106,9 @@ export const es = {
     goal: 'Jueguen al mismo tiempo: 60 segundos para salvar o apagar la ciudad',
     rules: {
       defender: [
-        'Activa el control con el número del mapa justo antes de que pase el ataque.',
-        'Cada control dura 3 s y luego se recarga.',
-        'Bloquear temprano salva más activos y devuelve energía.',
+        'Toca el número en el mapa o en tu panel antes de que pase el ataque.',
+        'Cada control dura 3 s. Bloquear temprano salva más activos.',
+        'Bloqueo perfecto, en el último instante: recuperas toda la energía.',
       ],
       attacker: [
         'Lanza ataques por las rutas hasta llegar a los interruptores.',
@@ -122,11 +122,17 @@ export const es = {
     energy: 'Energía',
     endurance: 'Resistencia de la ciudad',
     surge: '¡Energía x2!',
+    refund: (energy: number) => `+${new Intl.NumberFormat('es-CO').format(energy)}`,
+    mute: 'Silenciar',
+    unmute: 'Activar sonido',
+    perfectBlocks: (count: number) =>
+      count === 1 ? '1 bloqueo perfecto' : `${count} bloqueos perfectos`,
     controlCost: (cost: number) => `Cada control cuesta ${cost}`,
     attack: (cost: number) => `Atacar · ${cost}`,
     feint: (cost: number) => `Señuelo · ${cost}`,
     ends: {
       blocked: '¡Bloqueado!',
+      perfect: '¡Perfecto!',
       faded: 'Era señuelo',
       breached: '¡Apagón!',
     },

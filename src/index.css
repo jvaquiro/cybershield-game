@@ -120,7 +120,192 @@ h2,
     stroke 0.8s ease;
 }
 
+/* Stage 2 city: buildings go off as a wave and flicker when power comes back. */
+.city-wall {
+  fill: var(--color-navy-900);
+  stroke: var(--color-dim);
+  transition: stroke 0.3s ease calc(var(--i) * 40ms);
+}
+
+.city-lot .city-light {
+  transition: fill 0.25s ease calc(var(--i) * 40ms);
+}
+
+.city-glow {
+  opacity: 0;
+  transition: opacity 0.3s ease calc(var(--i) * 40ms);
+}
+
+.city-on .city-wall {
+  stroke: color-mix(in srgb, var(--color-city-light) 60%, transparent);
+}
+
+.city-on .city-light {
+  fill: var(--color-city-light);
+  animation: city-flicker 0.7s linear;
+}
+
+.city-on .city-glow {
+  opacity: 0.16;
+}
+
+@keyframes city-flicker {
+  0%,
+  35% {
+    fill: var(--color-city-off);
+  }
+  15%,
+  60%,
+  100% {
+    fill: var(--color-city-light);
+  }
+}
+
+.city-stars {
+  transition: opacity 0.8s ease;
+}
+
+@keyframes city-smoke {
+  from {
+    transform: translateY(0);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(-22px);
+    opacity: 0;
+  }
+}
+
+.city-smoke {
+  animation: city-smoke 2.4s ease-out infinite;
+}
+
+@keyframes city-drive {
+  from {
+    transform: translateX(-30px);
+  }
+  to {
+    transform: translateX(1030px);
+  }
+}
+
+.city-car {
+  animation: city-drive 12s linear infinite;
+}
+
+.city-car-back {
+  animation-direction: reverse;
+}
+
+/* Stage 2 match feedback. */
+@keyframes siege-shake {
+  20% {
+    transform: translate(-10px, 5px);
+  }
+  40% {
+    transform: translate(9px, -6px);
+  }
+  60% {
+    transform: translate(-6px, -4px);
+  }
+  80% {
+    transform: translate(4px, 3px);
+  }
+}
+
+.siege-shake {
+  animation: siege-shake 0.45s ease-out;
+}
+
+@keyframes siege-flash {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.siege-flash {
+  animation: siege-flash 0.5s ease-out forwards;
+}
+
+.siege-edges {
+  box-shadow: inset 0 0 70px 12px var(--color-attack);
+  animation: siege-edges 1.6s ease-in-out infinite;
+}
+
+@keyframes siege-edges {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.siege-pulse {
+  animation: siege-pulse 1s ease-out infinite;
+}
+
+@keyframes siege-pulse {
+  from {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes siege-banner {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+
+.siege-banner {
+  animation: siege-banner 2s ease-out both;
+}
+
+@keyframes asset-hit {
+  from {
+    fill-opacity: 0.95;
+  }
+  to {
+    fill-opacity: 0.35;
+  }
+}
+
+.asset-hit {
+  animation: asset-hit 0.5s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .siege-shake,
+  .siege-edges,
+  .siege-pulse,
+  .siege-banner,
+  .asset-hit,
+  .city-smoke,
+  .city-car,
+  .city-on .city-light {
+    animation: none;
+  }
+  .siege-flash {
+    display: none;
+  }
+
   .attack-segment,
   .pop-in,
   .attacker-halo,

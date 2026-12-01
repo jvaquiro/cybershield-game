@@ -4,7 +4,7 @@ import type { SubstationData } from '../../data/schema';
 import { siegeReport, type SiegeState } from '../../engine/siege';
 import { es } from '../../i18n/es';
 import { Button } from '../components/Button';
-import { CityLights } from '../components/CityLights';
+import { CityScene } from '../components/CityScene';
 import { ScreenLayout } from '../components/ScreenLayout';
 import { NAME_MAX_LENGTH, normalizeName } from '../logic/ranking';
 import { energyDelivered } from '../logic/siege';
@@ -80,10 +80,12 @@ export function SiegeOutcomeScreen({
         </>
       }
     >
-      <div className="grid h-full grid-cols-2 items-center gap-8">
-        <div className="flex flex-col gap-3">
-          <CityLights onPercent={delivered} heightClass="h-56" caption={false} />
-          <p className="text-center text-2xl font-bold text-city-light">{t.delivered(delivered)}</p>
+      <div className="grid h-full grid-cols-[1.2fr_1fr] items-center gap-8">
+        <div className="aspect-[1000/190]">
+          <CityScene
+            onPercent={winner === 'defender' ? delivered : 0}
+            caption={t.delivered(delivered)}
+          />
         </div>
         <m.div
           initial={{ opacity: 0, y: 24 }}
@@ -99,6 +101,11 @@ export function SiegeOutcomeScreen({
             {t.winner(es.roles[winner])}
           </p>
           <p className="text-3xl leading-tight">{t.summary(report.blocked, report.attacks)}</p>
+          {report.perfectBlocks > 0 && (
+            <p className="text-2xl font-bold text-city-light">
+              {t.perfectBlocks(report.perfectBlocks)}
+            </p>
+          )}
           {report.feintsBlocked > 0 && (
             <p className="text-2xl text-text-muted">{t.feintsBlocked(report.feintsBlocked)}</p>
           )}

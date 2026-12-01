@@ -4,11 +4,18 @@ import {
   advanceSiege,
   createSiege,
   launchIntrusion,
+  raiseControl,
   SIEGE_CONFIG as cfg,
 } from '../../engine/siege';
 import { computeMapLayout, segmentMidpoint } from '../logic/mapLayout';
 import {
   actionForKey,
+  approachTime,
+  computeGates,
+  lastBreachAt,
+  matchSpeed,
+  siegeEvents,
+  WARN_MS,
   compromisedAssets,
   energyDelivered,
   enduranceLeft,
@@ -63,5 +70,60 @@ describe('city figures', () => {
     const hit = after(3 * cfg.stepMs + 5000);
     expect(energyDelivered(hit)).toBeLessThan(100);
     expect(enduranceLeft(hit, cfg)).toBeLessThan(100);
+  });
+});
+
+describe('gates', () => {
+  it('there is one per control block, numbered like the panel', () => {
+    const gates = computeGates(data, layout);
+    expect(gates.map((gate) => [gate.controlId, gate.number])).toEqual(
+      data.controls.map((control, i) => [control.id, i + 1]),
+    );
+  });
+
+  it('warn only while an intrusion of their route is close', () => {
+    const gate = { routeId: 'local', stepIndex: 1 };
+    const gateAt = (1 + cfg.gatePercent / 100) * cfg.stepMs;
+    const state = after(gateAt - 520);
+    expect(approachTime(state, gate, state.timeMs, cfg)).toBe(gateAt - state.timeMs);
+    expect(approachTime(launched, gate, 0, cfg)).toBeNull();
+    expect(approachTime(state, { routeId: 'remote', stepIndex: 1 }, state.timeMs, cfg)).toBeNull();
+    expect(WARN_MS).toBeGreaterThan(cfg.perfectMs);
+  });
+});
+
+describe('match feedback', () => {
+  it('reports launches, raises, breaches and the end', () => {
+    const start = createSiege(data);
+    expect(siegeEvents(start, start, cfg)).toEqual([]);
+    expect(siegeEvents(start, launched, cfg)).toEqual(['launch']);
+    expect(siegeEvents(start, raiseControl(start, 'usb-policy'), cfg)).toEqual(['raise']);
+    const breached = after(3 * cfg.stepMs);
+    expect(siegeEvents(launched, breached, cfg)).toEqual(['breach']);
+    expect(lastBreachAt(launched)).toBeNull();
+    expect(lastBreachAt(breached)).toBe(3 * cfg.stepMs);
+    const surgeAt = (cfg.durationMs - cfg.surgeMs) / cfg.tickMs;
+    const beforeSurge = advanceSiege(data, start, surgeAt - 1);
+    const surge = advanceSiege(data, beforeSurge, 1);
+    expect(siegeEvents(beforeSurge, surge, cfg)).toEqual(['surge']);
+    const end = advanceSiege(data, surge, cfg.surgeMs / cfg.tickMs);
+    expect(siegeEvents(surge, end, cfg)).toEqual(['defenderWins']);
+  });
+
+  it('a feint sounds like an attack', () => {
+    const start = createSiege(data);
+    expect(siegeEvents(start, launchIntrusion(data, start, 'local', true), cfg)).toEqual([
+      'launch',
+    ]);
+  });
+
+  it('a perfect block plays in slow motion for a moment', () => {
+    const gateAt = (cfg.stepMs * cfg.gatePercent) / 100;
+    const ready = raiseControl(after(Math.floor((gateAt - 200) / 50) * 50), 'usb-policy');
+    const blocked = advanceSiege(data, ready, 6);
+    expect(blocked.intrusions[0]!.perfect).toBe(true);
+    expect(matchSpeed(launched)).toBe(1);
+    expect(matchSpeed(blocked)).toBeLessThan(1);
+    expect(matchSpeed(advanceSiege(data, blocked, 10))).toBe(1);
   });
 });

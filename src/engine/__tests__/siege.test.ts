@@ -23,7 +23,7 @@ const gateTime = (step: number) => (step + cfg.gatePercent / 100) * cfg.stepMs;
 /** Launches on a route and raises `controlId` just before the given gate. */
 function blockAt(routeId: string, controlId: string, step: number, feint = false) {
   let state = attack(createSiege(data), routeId, feint);
-  state = run(state, gateTime(step) - 500);
+  state = run(state, gateTime(step) - 800);
   state = raiseControl(state, controlId);
   return run(state, 1000);
 }
@@ -129,6 +129,36 @@ describe('siege: energy', () => {
     expect(run(surge, cfg.tickMs).attackerEnergy - surge.attackerEnergy).toBe(
       cfg.attackerRegenPerTick * cfg.surgeFactor,
     );
+  });
+});
+
+describe('siege: perfect block', () => {
+  const raise = (msBefore: number, feint = false) => {
+    let state = run(attack(createSiege(data), 'remote', feint), gateTime(1) - msBefore);
+    state = raiseControl(state, 'segmentation');
+    return run(state, msBefore + cfg.tickMs).intrusions[0]!;
+  };
+
+  it('raising at the last moment returns the whole cost', () => {
+    expect(raise(cfg.perfectMs - 100)).toMatchObject({ perfect: true, refund: cfg.controlCost });
+  });
+
+  it('counts from the first tick of the window the player sees', () => {
+    expect(raise(cfg.perfectMs)).toMatchObject({ perfect: true });
+    const firstTick = Math.floor((gateTime(1) - cfg.perfectMs) / cfg.tickMs) * cfg.tickMs;
+    expect(raise(gateTime(1) - firstTick)).toMatchObject({ perfect: true });
+    expect(raise(gateTime(1) - firstTick + cfg.tickMs)).toMatchObject({ perfect: false });
+  });
+
+  it('raising earlier is a normal block', () => {
+    expect(raise(cfg.perfectMs + 200)).toMatchObject({
+      perfect: false,
+      refund: 3 * cfg.refundPerSavedAsset,
+    });
+  });
+
+  it('a feint never gives a perfect block', () => {
+    expect(raise(200, true)).toMatchObject({ status: 'blocked', perfect: false, refund: 0 });
   });
 });
 

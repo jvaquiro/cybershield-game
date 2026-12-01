@@ -1,133 +1,175 @@
 import { useMemo } from 'react';
 import type { SubstationData } from '../../data/schema';
 import { SIEGE_CONFIG, type Intrusion, type SiegeState } from '../../engine/siege';
-import { es } from '../../i18n/es';
-import { computeMapLayout, segmentMidpoint, type MapLayout, type Point } from '../logic/mapLayout';
-import { compromisedAssets, intrusionPosition, visibleIntrusions } from '../logic/siege';
+import { computeMapLayout, type Point } from '../logic/mapLayout';
+import {
+  approachTime,
+  compromisedAssets,
+  computeGates,
+  intrusionPosition,
+  intrusionTrail,
+  visibleIntrusions,
+  WARN_MS,
+  type Gate,
+} from '../logic/siege';
 import { colors, mapGeometry as g } from '../theme';
+import { EndEffect } from './SiegeEffects';
 
 interface SiegeOverlayProps {
   data: SubstationData;
   siege: SiegeState;
   /** Match time used for drawing (engine time plus the current frame). */
   drawTime: number;
-}
-
-interface Gate extends Point {
-  key: string;
-  controlId: string;
-  number: number;
+  /** Defender taps a gate on the map. */
+  onRaise: (controlId: string) => void;
 }
 
 const GATE_RADIUS = 21;
+/** Invisible tap area: about 55 px on a 1366 px wide screen. */
+const GATE_HIT_RADIUS = 34;
+const RING = GATE_RADIUS + 9;
+const RING_LENGTH = 2 * Math.PI * RING;
+/** Comet tail: ghosts this far back in time. */
+const TAIL_STEP_MS = 55;
+const TAIL_DOTS = 5;
+const LAUNCH_PULSE_MS = 450;
 
-/** One gate per control block; gates on the same step are placed side by side. */
-function computeGates(data: SubstationData, layout: MapLayout): Gate[] {
-  const used = new Map<string, number>();
-  return data.controls.flatMap((control, index) =>
-    control.blocks.map((block) => {
-      const key = `${block.routeId}-${block.stepIndex}`;
-      const taken = used.get(key) ?? 0;
-      used.set(key, taken + 1);
-      const route = layout.routes.find((item) => item.routeId === block.routeId)!;
-      const mid = segmentMidpoint(route.segments[block.stepIndex]!);
-      return {
-        key: `${control.id}-${key}`,
-        controlId: control.id,
-        number: index + 1,
-        x: mid.x + taken * GATE_RADIUS * 2.2,
-        y: mid.y,
-      };
-    }),
-  );
+interface GateViewProps {
+  gate: Gate;
+  siege: SiegeState;
+  drawTime: number;
+  /** Time until the next intrusion crosses this gate, or null if none is close. */
+  approach: number | null;
+  onRaise: (controlId: string) => void;
 }
 
-function GateView({ gate, siege }: { gate: Gate; siege: SiegeState }) {
+function GateView({ gate, siege, drawTime, approach, onRaise }: GateViewProps) {
   const control = siege.controls[gate.controlId]!;
-  const active = siege.timeMs < control.activeUntil;
-  const cooling = !active && siege.timeMs < control.readyAt;
-  const color = active ? colors.blocked : cooling ? colors.dim : colors.cyan;
+  const active = drawTime < control.activeUntil;
+  const cooling = !active && drawTime < control.readyAt;
+  let color: string = colors.cyan;
+  let left = 0;
+  if (active) {
+    color = colors.blocked;
+    left = (control.activeUntil - drawTime) / SIEGE_CONFIG.controlActiveMs;
+  } else if (cooling) {
+    color = colors.dim;
+    left = 1 - (control.readyAt - drawTime) / SIEGE_CONFIG.controlCooldownMs;
+  }
+  // Pops when it is raised.
+  const age = drawTime - control.raisedAt;
+  const pop = active && age < 250 ? 1 + 0.5 * (1 - age / 250) : 1;
+  const warn = !active && approach !== null ? approach / WARN_MS : null;
+  const perfectNow = approach !== null && approach <= SIEGE_CONFIG.perfectMs;
+
   return (
     <g transform={`translate(${gate.x} ${gate.y})`}>
-      {active && <circle r={GATE_RADIUS + 9} fill="none" stroke={colors.blocked} strokeWidth={5} />}
+      {/* Closing ring: yellow while a raise would be perfect. */}
+      {warn !== null && (
+        <circle
+          r={GATE_RADIUS + 4 + warn * 48}
+          fill="none"
+          stroke={perfectNow ? colors.cityLight : colors.attack}
+          strokeWidth={perfectNow ? 7 : 4}
+          strokeOpacity={1 - warn * 0.7}
+        />
+      )}
+      <g transform={`scale(${pop})`}>
+        {left > 0 && (
+          <circle
+            r={RING}
+            fill="none"
+            stroke={color}
+            strokeWidth={6}
+            strokeDasharray={`${left * RING_LENGTH} ${RING_LENGTH}`}
+            transform="rotate(-90)"
+          />
+        )}
+        <circle
+          r={GATE_RADIUS}
+          fill={active ? colors.blocked : colors.navy950}
+          stroke={color}
+          strokeWidth={4}
+          strokeDasharray={cooling ? '5 5' : undefined}
+        />
+        <text
+          y={9}
+          textAnchor="middle"
+          fontSize={26}
+          fontWeight={700}
+          fill={active ? colors.navy950 : color}
+        >
+          {gate.number}
+        </text>
+      </g>
       <circle
-        r={GATE_RADIUS}
-        fill={active ? colors.blocked : colors.navy950}
-        stroke={color}
-        strokeWidth={4}
-        strokeDasharray={cooling ? '5 5' : undefined}
+        r={GATE_HIT_RADIUS}
+        fill="transparent"
+        className="pointer-events-auto touch-none"
+        onPointerDown={() => onRaise(gate.controlId)}
       />
-      <text
-        y={9}
-        textAnchor="middle"
-        fontSize={26}
-        fontWeight={700}
-        fill={active ? colors.navy950 : color}
-      >
-        {gate.number}
-      </text>
     </g>
   );
 }
 
-const endColor = {
-  blocked: colors.blocked,
-  faded: colors.textMuted,
-  breached: colors.attack,
-} as const;
+const toPoints = (points: readonly Point[]) => points.map((p) => `${p.x},${p.y}`).join(' ');
 
-function IntrusionView({ intrusion, at }: { intrusion: Intrusion; at: Point }) {
-  if (intrusion.status === 'moving') {
-    // Feints look exactly like real intrusions until they vanish.
-    return (
+/** Comet with the stretch of route it has burned. Feints look exactly the same. */
+function Comet({ trail, tail, age }: { trail: Point[]; tail: Point[]; age: number }) {
+  const at = tail[0]!;
+  const entry = trail[0]!;
+  const pulse = age / LAUNCH_PULSE_MS;
+  return (
+    <g>
+      <polyline
+        points={toPoints(trail)}
+        fill="none"
+        stroke={colors.attack}
+        strokeWidth={7}
+        strokeOpacity={0.75}
+        strokeLinejoin="round"
+      />
+      {pulse < 1 && (
+        <circle
+          cx={entry.x}
+          cy={entry.y}
+          r={10 + pulse * 50}
+          fill="none"
+          stroke={colors.attack}
+          strokeWidth={5}
+          strokeOpacity={1 - pulse}
+        />
+      )}
+      {tail.slice(1).map((p, i) => (
+        <circle
+          key={i}
+          cx={p.x}
+          cy={p.y}
+          r={12 - i * 2}
+          fill={colors.attack}
+          fillOpacity={0.6 - i * 0.1}
+        />
+      ))}
       <g transform={`translate(${at.x} ${at.y})`}>
         <circle r={30} fill={colors.attack} fillOpacity={0.25} className="attacker-halo" />
         <circle r={15} fill={colors.attack} stroke={colors.text} strokeWidth={3} />
-      </g>
-    );
-  }
-  const label = es.siege.ends[intrusion.status];
-  const color = endColor[intrusion.status];
-  const width = label.length * 13 + 28;
-  return (
-    <g transform={`translate(${at.x} ${at.y - 34})`}>
-      <g className="pop-in">
-        <rect
-          x={-width / 2}
-          y={-19}
-          width={width}
-          height={38}
-          rx={6}
-          fill={colors.navy950}
-          stroke={color}
-          strokeWidth={3}
-        />
-        <text y={8} textAnchor="middle" fontSize={24} fontWeight={700} fill={color}>
-          {label}
-        </text>
       </g>
     </g>
   );
 }
 
 /** Moving parts of the match, drawn over a compact SubstationMap with the same viewBox. */
-export function SiegeOverlay({ data, siege, drawTime }: SiegeOverlayProps) {
+export function SiegeOverlay({ data, siege, drawTime, onRaise }: SiegeOverlayProps) {
   const layout = useMemo(() => computeMapLayout(data), [data]);
   const gates = useMemo(() => computeGates(data, layout), [data, layout]);
-
   const intrusions = visibleIntrusions(siege);
-  const view = (intrusion: Intrusion) => (
-    <IntrusionView
-      key={intrusion.id}
-      intrusion={intrusion}
-      at={intrusionPosition(data, layout, intrusion, drawTime, SIEGE_CONFIG)}
-    />
-  );
+  const positionAt = (intrusion: Intrusion, time: number) =>
+    intrusionPosition(data, layout, intrusion, time, SIEGE_CONFIG);
 
   return (
     <svg
       viewBox={`0 0 ${layout.width + g.compactRail} ${layout.height}`}
-      className="pointer-events-none absolute inset-0 h-full w-full"
+      className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
       aria-hidden="true"
     >
       <g transform={`translate(${g.compactRail} 0)`}>
@@ -145,15 +187,44 @@ export function SiegeOverlay({ data, siege, drawTime }: SiegeOverlayProps) {
               fillOpacity={0.35}
               stroke={colors.attack}
               strokeWidth={5}
+              className="asset-hit"
             />
           );
         })}
-        {/* Gates go over the moving tokens so their numbers never hide. */}
-        {intrusions.filter((item) => item.status === 'moving').map(view)}
+        {intrusions
+          .filter((item) => item.status === 'moving')
+          .map((item) => (
+            <Comet
+              key={item.id}
+              trail={intrusionTrail(data, layout, item, drawTime, SIEGE_CONFIG)}
+              tail={Array.from({ length: TAIL_DOTS }, (_, i) =>
+                positionAt(item, drawTime - i * TAIL_STEP_MS),
+              )}
+              age={drawTime - item.launchedAt}
+            />
+          ))}
+        {/* Gates go over the comets so their numbers never hide. */}
         {gates.map((gate) => (
-          <GateView key={gate.key} gate={gate} siege={siege} />
+          <GateView
+            key={gate.key}
+            gate={gate}
+            siege={siege}
+            drawTime={drawTime}
+            approach={approachTime(siege, gate, drawTime, SIEGE_CONFIG)}
+            onRaise={onRaise}
+          />
         ))}
-        {intrusions.filter((item) => item.status !== 'moving').map(view)}
+        {intrusions
+          .filter((item) => item.endedAt !== null)
+          .map((item) => (
+            <EndEffect
+              key={item.id}
+              intrusion={item}
+              at={positionAt(item, drawTime)}
+              age={drawTime - item.endedAt!}
+              floor={layout.height}
+            />
+          ))}
       </g>
     </svg>
   );

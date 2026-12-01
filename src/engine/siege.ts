@@ -35,6 +35,8 @@ export interface SiegeConfig {
   controlCooldownMs: number;
   /** Defender energy returned per asset that a block keeps safe: blocking early pays more. */
   refundPerSavedAsset: number;
+  /** Perfect block: raised at most this long before the hit. Returns the whole control cost. */
+  perfectMs: number;
   /** During the last surgeMs both sides regenerate surgeFactor times faster. */
   surgeMs: number;
   surgeFactor: number;
@@ -58,6 +60,7 @@ export const SIEGE_CONFIG: SiegeConfig = {
   controlActiveMs: 3_000,
   controlCooldownMs: 4_000,
   refundPerSavedAsset: 500,
+  perfectMs: 500,
   surgeMs: 20_000,
   surgeFactor: 2,
 };
@@ -76,9 +79,15 @@ export interface Intrusion {
   endedAt: number | null;
   /** Control that blocked it, or null. */
   controlId: string | null;
+  /** Blocked at the last moment. */
+  perfect: boolean;
+  /** Energy the block returned to the defender. */
+  refund: number;
 }
 
 export interface ControlState {
+  /** Match time when it was last raised. */
+  raisedAt: number;
   /** The control blocks while timeMs < activeUntil. */
   activeUntil: number;
   /** It can be raised again when timeMs >= readyAt. */
@@ -109,7 +118,7 @@ export function createSiege(data: SubstationData, config: SiegeConfig = SIEGE_CO
     nextLaunchAt: 0,
     intrusions: [],
     controls: Object.fromEntries(
-      data.controls.map((control) => [control.id, { activeUntil: 0, readyAt: 0 }]),
+      data.controls.map((control) => [control.id, { raisedAt: 0, activeUntil: 0, readyAt: 0 }]),
     ),
     cityOff: 0,
     blackout: 0,
@@ -171,6 +180,8 @@ export function launchIntrusion(
         status: 'moving',
         endedAt: null,
         controlId: null,
+        perfect: false,
+        refund: 0,
       },
     ],
   };
@@ -203,7 +214,11 @@ export function raiseControl(
     defenderEnergy: state.defenderEnergy - config.controlCost,
     controls: {
       ...state.controls,
-      [controlId]: { activeUntil, readyAt: activeUntil + config.controlCooldownMs },
+      [controlId]: {
+        raisedAt: state.timeMs,
+        activeUntil,
+        readyAt: activeUntil + config.controlCooldownMs,
+      },
     },
   };
 }
@@ -244,10 +259,23 @@ function tick(data: SubstationData, state: SiegeState, config: SiegeConfig): Sie
     if (before < gateAt && after >= gateAt) {
       const control = blockingControl(data, state, route.id, step, timeMs);
       if (control) {
-        if (!intrusion.feint) {
-          defenderEnergy += config.refundPerSavedAsset * (route.steps.length - step);
-        }
-        return { ...intrusion, status: 'blocked', endedAt: timeMs, controlId: control.id };
+        // Measured to the exact hit. Raises are rounded down to a tick, so allow one tick more:
+        // a raise inside the window the player sees always counts.
+        const early = intrusion.launchedAt + gateAt - state.controls[control.id]!.raisedAt;
+        const perfect = !intrusion.feint && early < config.perfectMs + config.tickMs;
+        const saved = config.refundPerSavedAsset * (route.steps.length - step);
+        let refund = 0;
+        if (perfect) refund = Math.max(saved, config.controlCost);
+        else if (!intrusion.feint) refund = saved;
+        defenderEnergy += refund;
+        return {
+          ...intrusion,
+          status: 'blocked',
+          endedAt: timeMs,
+          controlId: control.id,
+          perfect,
+          refund,
+        };
       }
       if (intrusion.feint && step === feintEndStep(data, route)) {
         return { ...intrusion, status: 'faded', endedAt: timeMs };
@@ -308,6 +336,7 @@ export interface SiegeReport {
   attacks: number;
   blocked: number;
   breached: number;
+  perfectBlocks: number;
   /** Feints that made the defender waste a control. */
   feintsBlocked: number;
   /** Risk of those intrusions with no controls, and with the defender's controls. */
@@ -344,6 +373,7 @@ export function siegeReport(data: SubstationData, state: SiegeState): SiegeRepor
     attacks: real.length,
     blocked: real.filter((i) => i.status === 'blocked').length,
     breached: real.filter((i) => i.status === 'breached').length,
+    perfectBlocks: real.filter((i) => i.perfect).length,
     feintsBlocked: state.intrusions.filter((i) => i.feint && i.status === 'blocked').length,
     riskBefore: real.reduce((sum, i) => sum + sumRisk(findRoute(data, i.routeId).steps), 0),
     riskAfter: real.reduce(

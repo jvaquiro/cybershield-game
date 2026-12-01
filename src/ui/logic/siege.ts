@@ -59,6 +59,147 @@ export function intrusionPosition(
     : lerp(gate, center(step), (fraction - gateAt) / (1 - gateAt));
 }
 
+/** Route an intrusion has burned so far, from the entry point to where it is. */
+export function intrusionTrail(
+  data: SubstationData,
+  layout: MapLayout,
+  intrusion: Intrusion,
+  timeMs: number,
+  config: SiegeConfig,
+): Point[] {
+  const route = data.routes.find((item) => item.id === intrusion.routeId)!;
+  const routeLayout = layout.routes.find((item) => item.routeId === intrusion.routeId)!;
+  return [
+    routeLayout.segments[0]!.from,
+    ...route.steps.slice(0, intrusion.reached).map((id) => {
+      const { x, y } = layout.assets[id]!;
+      return { x, y };
+    }),
+    intrusionPosition(data, layout, intrusion, timeMs, config),
+  ];
+}
+
+export interface Gate extends Point {
+  key: string;
+  controlId: string;
+  routeId: string;
+  stepIndex: number;
+  /** Number shown on the map and on the defender's panel. */
+  number: number;
+}
+
+/** Separation between gates that share a step (map units). */
+const GATE_SPACING = 70;
+
+/** One gate per control block; gates on the same step are placed side by side. */
+export function computeGates(data: SubstationData, layout: MapLayout): Gate[] {
+  const used = new Map<string, number>();
+  return data.controls.flatMap((control, index) =>
+    control.blocks.map(({ routeId, stepIndex }) => {
+      const key = `${routeId}-${stepIndex}`;
+      const taken = used.get(key) ?? 0;
+      used.set(key, taken + 1);
+      const route = layout.routes.find((item) => item.routeId === routeId)!;
+      const mid = segmentMidpoint(route.segments[stepIndex]!);
+      return {
+        key: `${control.id}-${key}`,
+        controlId: control.id,
+        routeId,
+        stepIndex,
+        number: index + 1,
+        x: mid.x + taken * GATE_SPACING,
+        y: mid.y,
+      };
+    }),
+  );
+}
+
+/** A gate warns this long before an intrusion crosses it. */
+export const WARN_MS = 1_200;
+
+/** Time until the closest intrusion crosses this gate, or null if none is within WARN_MS. */
+export function approachTime(
+  state: SiegeState,
+  gate: Pick<Gate, 'routeId' | 'stepIndex'>,
+  timeMs: number,
+  config: SiegeConfig,
+): number | null {
+  const gateAt = (gate.stepIndex + config.gatePercent / 100) * config.stepMs;
+  let closest: number | null = null;
+  for (const item of state.intrusions) {
+    if (item.status !== 'moving' || item.routeId !== gate.routeId) continue;
+    const left = item.launchedAt + gateAt - timeMs;
+    if (left > 0 && left <= WARN_MS && (closest === null || left < closest)) closest = left;
+  }
+  return closest;
+}
+
+/** Match time of the last breach, or null. */
+export function lastBreachAt(state: SiegeState): number | null {
+  return state.intrusions.reduce<number | null>(
+    (last, item) =>
+      item.status === 'breached' && (last === null || item.endedAt! > last) ? item.endedAt : last,
+    null,
+  );
+}
+
+const SLOW_MOTION_MS = 250;
+const SLOW_MOTION_SPEED = 0.3;
+
+/** Slow motion right after a perfect block; normal speed otherwise. */
+export function matchSpeed(state: SiegeState): number {
+  const slow = state.intrusions.some(
+    (item) => item.perfect && state.timeMs - item.endedAt! < SLOW_MOTION_MS,
+  );
+  return slow ? SLOW_MOTION_SPEED : 1;
+}
+
+export type SiegeEvent =
+  | 'launch'
+  | 'raise'
+  | 'block'
+  | 'perfect'
+  | 'fade'
+  | 'breach'
+  | 'surge'
+  | 'heartbeat'
+  | 'defenderWins'
+  | 'attackerWins';
+
+const HEARTBEAT_MS = 10_000;
+
+/** What happened between two states of the same match (for sounds). */
+export function siegeEvents(
+  before: SiegeState,
+  after: SiegeState,
+  config: SiegeConfig,
+): SiegeEvent[] {
+  if (before === after) return [];
+  const events: SiegeEvent[] = [];
+  after.intrusions.forEach((item, i) => {
+    const old = before.intrusions[i];
+    if (!old) events.push('launch');
+    if (item.status === (old?.status ?? 'moving')) return;
+    if (item.status === 'blocked') events.push(item.perfect ? 'perfect' : 'block');
+    else if (item.status === 'faded') events.push('fade');
+    else if (item.status === 'breached') events.push('breach');
+  });
+  for (const [id, control] of Object.entries(after.controls)) {
+    if (control.activeUntil !== before.controls[id]?.activeUntil) events.push('raise');
+  }
+  const left = (state: SiegeState) => config.durationMs - state.timeMs;
+  if (left(before) > config.surgeMs && left(after) <= config.surgeMs) events.push('surge');
+  if (after.winner !== null && before.winner === null) {
+    events.push(after.winner === 'defender' ? 'defenderWins' : 'attackerWins');
+  } else if (
+    left(after) <= HEARTBEAT_MS &&
+    Math.ceil(left(after) / 1000) !== Math.ceil(left(before) / 1000)
+  ) {
+    events.push('heartbeat');
+  }
+  return events;
+}
+
 /** How long a finished intrusion stays on the map, with its result. */
 export const LINGER_MS = 1_200;
 
