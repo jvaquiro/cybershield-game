@@ -110,11 +110,11 @@ describe('compareChoice', () => {
   it('every other control: recommendation leaves lower risk', () => {
     expect(compareChoice(data, ['segmentation'])).toMatchObject({
       verdict: 'lowerRisk',
-      userRisk: 52,
+      userRisk: 35,
     });
     expect(compareChoice(data, ['dual-auth'])).toMatchObject({
       verdict: 'lowerRisk',
-      userRisk: 76,
+      userRisk: 51,
     });
     expect(compareChoice(data, ['firmware-check']).verdict).toBe('lowerRisk');
   });

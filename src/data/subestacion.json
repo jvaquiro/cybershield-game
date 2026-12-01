@@ -8,8 +8,8 @@
       "name": "Red corporativa",
       "level": 4,
       "protocol": "TI estándar (correo, ERP)",
-      "probability": 4,
-      "impact": 3,
+      "probability": 3,
+      "impact": 2,
       "description": "Correo y equipos de oficina de la empresa."
     },
     {
@@ -17,7 +17,7 @@
       "name": "Servidor SCADA",
       "level": 3,
       "protocol": "IEC 60870-5-104",
-      "probability": 3,
+      "probability": 2,
       "impact": 4,
       "description": "Supervisa y controla la subestación a distancia."
     },
@@ -26,8 +26,8 @@
       "name": "HMI local",
       "level": 2,
       "protocol": "Windows; MMS hacia los IED",
-      "probability": 4,
-      "impact": 4,
+      "probability": 3,
+      "impact": 3,
       "description": "Pantalla de operación dentro de la subestación."
     },
     {
@@ -35,7 +35,7 @@
       "name": "IED de 115 kV",
       "level": 1,
       "protocol": "IEC 61850 (MMS y GOOSE)",
-      "probability": 3,
+      "probability": 2,
       "impact": 4,
       "description": "Relé inteligente que protege y manda los equipos."
     },

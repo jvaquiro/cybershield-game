@@ -11,7 +11,7 @@ const byRoute = (controlIds: string[]) =>
 
 describe('assetRisk', () => {
   it('is probability × impact', () => {
-    expect(assetRisk(data.assets[0]!)).toBe(12); // corporate: P4 × I3
+    expect(assetRisk(data.assets[0]!)).toBe(6); // corporate: P3 × I2
     expect(assetRisk({ ...data.assets[0]!, probability: 5, impact: 4 })).toBe(20);
   });
 });
@@ -33,15 +33,15 @@ describe('no controls', () => {
   });
 
   it('total risk counts shared assets once per route and the whole city goes off', () => {
-    // remote 12 + 12 + 12 + 12 = 48, local 16 + 12 + 12 = 40; ied and breakers count in both.
-    expect(routeRisk(route('remote'), [], data.assets)).toBe(48);
-    expect(routeRisk(route('local'), [], data.assets)).toBe(40);
-    expect(totalRisk(data, [])).toBe(88);
+    // remote 6 + 8 + 8 + 12 = 34, local 9 + 8 + 12 = 29; ied and breakers count in both.
+    expect(routeRisk(route('remote'), [], data.assets)).toBe(34);
+    expect(routeRisk(route('local'), [], data.assets)).toBe(29);
+    expect(totalRisk(data, [])).toBe(63);
     expect(cityOffPercent(data, [])).toEqual([
       { routeId: 'remote', cityOffPercent: 100 },
       { routeId: 'local', cityOffPercent: 100 },
     ]);
-    expect(riskReduction(data, [])).toEqual({ before: 88, after: 88, reduction: 0, percent: 0 });
+    expect(riskReduction(data, [])).toEqual({ before: 63, after: 63, reduction: 0, percent: 0 });
   });
 });
 
@@ -113,25 +113,25 @@ describe('control that does not touch the chosen route', () => {
 
 describe('totalRisk, riskReduction and cityOffPercent with controls', () => {
   it('partial blocking keeps assets reached by the other route', () => {
-    // segmentation: remote reaches corporate (12); local still reaches hmi, ied, breakers (40).
-    expect(routeRisk(route('remote'), [control('segmentation')], data.assets)).toBe(12);
-    expect(totalRisk(data, ['segmentation'])).toBe(52);
+    // segmentation: remote reaches corporate (6); local still reaches hmi, ied, breakers (29).
+    expect(routeRisk(route('remote'), [control('segmentation')], data.assets)).toBe(6);
+    expect(totalRisk(data, ['segmentation'])).toBe(35);
     // Per route: remote stops at level 4 (0 % off), local reaches the breakers (100 %).
     expect(cityOffPercent(data, ['segmentation'])).toEqual([
       { routeId: 'remote', cityOffPercent: 0 },
       { routeId: 'local', cityOffPercent: 100 },
     ]);
     const reduction = riskReduction(data, ['segmentation']);
-    expect(reduction).toMatchObject({ before: 88, after: 52, reduction: 36 });
-    expect(reduction.percent).toBeCloseTo((36 / 88) * 100);
+    expect(reduction).toMatchObject({ before: 63, after: 35, reduction: 28 });
+    expect(reduction.percent).toBeCloseTo((28 / 63) * 100);
   });
 
   it('total risk and reduction for each single control', () => {
     const expected: [string, number, number][] = [
-      ['usb-policy', 48, 45.5],
-      ['segmentation', 52, 40.9],
-      ['firmware-check', 64, 27.3],
-      ['dual-auth', 76, 13.6],
+      ['usb-policy', 34, 46.0],
+      ['segmentation', 35, 44.4],
+      ['firmware-check', 43, 31.7],
+      ['dual-auth', 51, 19.0],
     ];
     for (const [id, after, percent] of expected) {
       expect(totalRisk(data, [id])).toBe(after);
@@ -141,13 +141,13 @@ describe('totalRisk, riskReduction and cityOffPercent with controls', () => {
 
   it('all routes blocked', () => {
     // remote reaches corporate only (level 4), local nothing.
-    expect(totalRisk(data, ['segmentation', 'usb-policy'])).toBe(12);
+    expect(totalRisk(data, ['segmentation', 'usb-policy'])).toBe(6);
     expect(cityOffPercent(data, ['segmentation', 'usb-policy'])).toEqual([
       { routeId: 'remote', cityOffPercent: 0 },
       { routeId: 'local', cityOffPercent: 0 },
     ]);
     expect(riskReduction(data, ['segmentation', 'usb-policy']).percent).toBeCloseTo(
-      (76 / 88) * 100,
+      (57 / 63) * 100,
     );
   });
 
@@ -170,10 +170,10 @@ describe('recommend', () => {
   });
 
   it('substation data: usb-policy leaves the lowest risk (no tie)', () => {
-    // usb-policy 48 < segmentation 52 < firmware-check 64 < dual-auth 76.
+    // usb-policy 34 < segmentation 35 < firmware-check 43 < dual-auth 51.
     expect(recommend(data)).toEqual({
       controlIds: ['usb-policy'],
-      totalRisk: 48,
+      totalRisk: 34,
       routesBlocked: 1,
       blockedAtSum: 0,
     });
@@ -240,10 +240,10 @@ describe('recommend', () => {
 
 describe('recommendForRoute', () => {
   it('picks the early control of each route', () => {
-    // remote: segmentation leaves corporate only (12); local: usb-policy leaves nothing.
+    // remote: segmentation leaves corporate only (6); local: usb-policy leaves nothing.
     expect(recommendForRoute(data, 'remote')).toEqual({
       controlId: 'segmentation',
-      routeRisk: 12,
+      routeRisk: 6,
       blockedAt: 1,
     });
     expect(recommendForRoute(data, 'local')).toEqual({
