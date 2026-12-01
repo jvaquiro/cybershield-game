@@ -32,10 +32,12 @@ The technical data (assets, attack routes, controls, probability and impact valu
 - Final screen with the risk calculation and CyberShield's recommendation.
 - Kiosk mode: return to the start screen after 30 s of inactivity.
 - Local ranking of "cities saved".
+- Three-screen mode (`npm run fair`): one tablet per player as controller and the computer as big screen. The match runs on the big screen; `server/lanServer.mjs` (Node, no dependencies) only relays. The defender's device never receives which attacks are feints. The single-device mode stays as backup.
+- 3D big screen with `three` (approved, next step).
 
 ### Out of scope
 
-- Backend, accounts, or any network calls at runtime.
+- Internet backend, accounts, or any network calls at runtime. Only exception: the three-screen mode, which talks to the local server in `server/` over the local network (approved).
 - Hardware integration (ESP32 / physical model). Do not build it, but keep the engine output easy to export later.
 
 **Work on Stage 1 only until it is complete and tested.** Do not start Stage 2 unless asked.
@@ -62,6 +64,8 @@ The technical data (assets, attack routes, controls, probability and impact valu
 | Data validation | `zod` |
 | Tests | Vitest |
 | Lint and format | ESLint + Prettier |
+| QR codes (three-screen mode) | `qrcode-generator` |
+| 3D big screen (Stage 2 only) | `three` |
 | Offline build | `vite-plugin-singlefile` |
 | Hosting | GitHub Pages, deployed by GitHub Actions |
 
@@ -222,6 +226,7 @@ Scripts in `package.json`:
 | `npm run lint` | ESLint |
 | `npm run build` | Production build for GitHub Pages (`base` = `/<repo-name>/`) |
 | `npm run build:offline` | Single-file build with `vite-plugin-singlefile` (`base` = `./`), output in `dist-offline/index.html` |
+| `npm run fair` | Offline build + local server + big screen (three-screen mode); `fair:start` skips the build |
 | `npm run preview` | Preview the production build |
 
 GitHub Actions (`.github/workflows/deploy.yml`): on push to `main`, install, run tests, build, and deploy `dist/` to GitHub Pages. A failing test must block the deployment.

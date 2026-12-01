@@ -8,6 +8,8 @@ interface PanelProps {
   data: SubstationData;
   siege: SiegeState;
   act: (action: SiegeAction) => void;
+  /** On its own device: fits phones in both orientations and hides the keyboard hints. */
+  remote?: boolean;
 }
 
 /** Engine energy (thousandths) as the points shown to the players. */
@@ -81,97 +83,113 @@ function Key({ label }: { label: string | undefined }) {
   );
 }
 
-export function DefenderPanel({ data, siege, act }: PanelProps) {
+export function DefenderPanel({ data, siege, act, remote = false }: PanelProps) {
   return (
-    <section className="flex min-h-0 flex-col gap-2 pb-14">
-      <h2 className="text-3xl leading-none text-blocked">{es.roles.defender}</h2>
+    <section className={`flex min-h-0 flex-col gap-2 ${remote ? 'flex-1' : 'pb-14'}`}>
+      <h2 className="text-3xl leading-none text-blocked short:hidden">{es.roles.defender}</h2>
       <Energy value={siege.defenderEnergy} side="defender" />
-      <p className="text-text-muted">{es.siege.controlCost(points(SIEGE_CONFIG.controlCost))}</p>
-      {data.controls.map((control, i) => {
-        const { activeUntil, readyAt } = siege.controls[control.id]!;
-        const active = siege.timeMs < activeUntil;
-        const cooling = !active && siege.timeMs < readyAt;
-        const ready = canRaise(siege, control.id);
-        let left = 0;
-        if (active) left = (activeUntil - siege.timeMs) / SIEGE_CONFIG.controlActiveMs;
-        else if (cooling) left = (readyAt - siege.timeMs) / SIEGE_CONFIG.controlCooldownMs;
-        let style = 'border-navy-700 bg-navy-900 text-dim';
-        if (active) style = 'border-blocked bg-blocked/25';
-        else if (ready) style = 'border-cyan-accent bg-navy-800 active:bg-navy-700';
-        return (
-          <ActionButton
-            key={control.id}
-            enabled={ready}
-            onPress={() => act({ type: 'raise', controlId: control.id })}
-            className={`min-h-16 flex-1 px-2 py-1 ${style}`}
-          >
-            <span className="flex items-center gap-2">
+      <p className="text-text-muted short:hidden">
+        {es.siege.controlCost(points(SIEGE_CONFIG.controlCost))}
+      </p>
+      <div
+        className={
+          remote
+            ? 'grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-2 landscape:grid-cols-1'
+            : 'flex min-h-0 flex-1 flex-col gap-2'
+        }
+      >
+        {data.controls.map((control, i) => {
+          const { activeUntil, readyAt } = siege.controls[control.id]!;
+          const active = siege.timeMs < activeUntil;
+          const cooling = !active && siege.timeMs < readyAt;
+          const ready = canRaise(siege, control.id);
+          let left = 0;
+          if (active) left = (activeUntil - siege.timeMs) / SIEGE_CONFIG.controlActiveMs;
+          else if (cooling) left = (readyAt - siege.timeMs) / SIEGE_CONFIG.controlCooldownMs;
+          let style = 'border-navy-700 bg-navy-900 text-dim';
+          if (active) style = 'border-blocked bg-blocked/25';
+          else if (ready) style = 'border-cyan-accent bg-navy-800 active:bg-navy-700';
+          return (
+            <ActionButton
+              key={control.id}
+              enabled={ready}
+              onPress={() => act({ type: 'raise', controlId: control.id })}
+              className={`min-h-12 flex-1 px-2 py-1 ${style}`}
+            >
               <span
-                aria-hidden="true"
-                className={`font-display flex size-11 shrink-0 items-center justify-center rounded-full border-3 text-3xl ${
-                  active ? 'border-blocked bg-blocked text-navy-950' : 'border-current'
-                }`}
+                className={`flex items-center gap-2 ${remote ? 'portrait:flex-col portrait:text-center' : ''}`}
               >
-                {CONTROL_KEYS[i] ?? i + 1}
+                <span
+                  aria-hidden="true"
+                  className={`font-display flex size-11 shrink-0 items-center justify-center rounded-full border-3 text-3xl ${
+                    active ? 'border-blocked bg-blocked text-navy-950' : 'border-current'
+                  }`}
+                >
+                  {CONTROL_KEYS[i] ?? i + 1}
+                </span>
+                <span className="font-display text-xl leading-tight">{control.name}</span>
               </span>
-              <span className="font-display text-xl leading-tight">{control.name}</span>
-            </span>
-            {left > 0 && (
-              <span
-                aria-hidden="true"
-                className={`absolute bottom-0 left-0 h-2 ${active ? 'bg-blocked' : 'bg-dim'}`}
-                style={{ width: `${left * 100}%` }}
-              />
-            )}
-          </ActionButton>
-        );
-      })}
+              {left > 0 && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute bottom-0 left-0 h-2 ${active ? 'bg-blocked' : 'bg-dim'}`}
+                  style={{ width: `${left * 100}%` }}
+                />
+              )}
+            </ActionButton>
+          );
+        })}
+      </div>
     </section>
   );
 }
 
-export function AttackerPanel({ data, siege, act }: PanelProps) {
+export function AttackerPanel({ data, siege, act, remote = false }: PanelProps) {
   const t = es.siege;
   const off = 'border-navy-700 bg-navy-900 text-dim';
   const canAttack = canLaunch(siege, false);
   const canFeint = canLaunch(siege, true);
   return (
-    <section className="flex min-h-0 flex-col gap-2 pb-14">
-      <h2 className="text-3xl leading-none text-attack">{es.roles.attacker}</h2>
+    <section className={`flex min-h-0 flex-col gap-2 ${remote ? 'flex-1' : 'pb-14'}`}>
+      <h2 className="text-3xl leading-none text-attack short:hidden">{es.roles.attacker}</h2>
       <Energy value={siege.attackerEnergy} side="attacker" />
-      {data.routes.map((route, i) => (
-        <div key={route.id} className="flex min-h-0 flex-1 flex-col gap-2">
-          <h3 className="font-display text-2xl leading-none">{route.name}</h3>
-          <ActionButton
-            enabled={canAttack}
-            onPress={() => act({ type: 'launch', routeId: route.id, feint: false })}
-            className={`min-h-16 flex-1 px-3 ${
-              canAttack ? 'border-attack bg-attack text-navy-950 active:brightness-90' : off
-            }`}
-          >
-            <span className="flex items-center justify-between gap-3">
-              <span className="font-display text-2xl whitespace-nowrap">
-                {t.attack(points(SIEGE_CONFIG.attackCost))}
+      <div
+        className={`flex min-h-0 flex-1 gap-2 ${remote ? 'flex-row landscape:flex-col' : 'flex-col'}`}
+      >
+        {data.routes.map((route, i) => (
+          <div key={route.id} className="flex min-h-0 flex-1 flex-col gap-2">
+            <h3 className="font-display text-2xl leading-none">{route.name}</h3>
+            <ActionButton
+              enabled={canAttack}
+              onPress={() => act({ type: 'launch', routeId: route.id, feint: false })}
+              className={`min-h-12 flex-1 px-3 ${
+                canAttack ? 'border-attack bg-attack text-navy-950 active:brightness-90' : off
+              }`}
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span className="font-display text-2xl whitespace-nowrap">
+                  {t.attack(points(SIEGE_CONFIG.attackCost))}
+                </span>
+                {!remote && <Key label={ATTACK_KEYS[i]} />}
               </span>
-              <Key label={ATTACK_KEYS[i]} />
-            </span>
-          </ActionButton>
-          <ActionButton
-            enabled={canFeint}
-            onPress={() => act({ type: 'launch', routeId: route.id, feint: true })}
-            className={`min-h-14 flex-1 px-3 ${
-              canFeint ? 'border-attack bg-navy-950 text-attack active:bg-navy-800' : off
-            }`}
-          >
-            <span className="flex items-center justify-between gap-3">
-              <span className="font-display text-2xl whitespace-nowrap">
-                {t.feint(points(SIEGE_CONFIG.feintCost))}
+            </ActionButton>
+            <ActionButton
+              enabled={canFeint}
+              onPress={() => act({ type: 'launch', routeId: route.id, feint: true })}
+              className={`min-h-12 flex-1 px-3 ${
+                canFeint ? 'border-attack bg-navy-950 text-attack active:bg-navy-800' : off
+              }`}
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span className="font-display text-2xl whitespace-nowrap">
+                  {t.feint(points(SIEGE_CONFIG.feintCost))}
+                </span>
+                {!remote && <Key label={FEINT_KEYS[i]} />}
               </span>
-              <Key label={FEINT_KEYS[i]} />
-            </span>
-          </ActionButton>
-        </div>
-      ))}
+            </ActionButton>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

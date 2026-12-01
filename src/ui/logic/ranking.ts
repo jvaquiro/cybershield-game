@@ -99,3 +99,12 @@ export function saveRanking(storage: Pick<Storage, 'setItem'> | undefined, ranki
     // Quota or blocked storage: the ranking just lives for this session.
   }
 }
+
+/** localStorage, or undefined where reading it throws (blocked storage). */
+export function browserStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}

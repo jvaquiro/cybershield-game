@@ -20,8 +20,10 @@ interface SiegeOverlayProps {
   siege: SiegeState;
   /** Match time used for drawing (engine time plus the current frame). */
   drawTime: number;
-  /** Defender taps a gate on the map. */
-  onRaise: (controlId: string) => void;
+  /** Defender taps a gate on the map; without it the gates are not tappable. */
+  onRaise?: (controlId: string) => void;
+  /** Attacker's own device: mark which intrusions are feints. */
+  showFeints?: boolean;
 }
 
 const GATE_RADIUS = 21;
@@ -40,7 +42,7 @@ interface GateViewProps {
   drawTime: number;
   /** Time until the next intrusion crosses this gate, or null if none is close. */
   approach: number | null;
-  onRaise: (controlId: string) => void;
+  onRaise?: (controlId: string) => void;
 }
 
 function GateView({ gate, siege, drawTime, approach, onRaise }: GateViewProps) {
@@ -102,12 +104,14 @@ function GateView({ gate, siege, drawTime, approach, onRaise }: GateViewProps) {
           {gate.number}
         </text>
       </g>
-      <circle
-        r={GATE_HIT_RADIUS}
-        fill="transparent"
-        className="pointer-events-auto touch-none"
-        onPointerDown={() => onRaise(gate.controlId)}
-      />
+      {onRaise && (
+        <circle
+          r={GATE_HIT_RADIUS}
+          fill="transparent"
+          className="pointer-events-auto touch-none"
+          onPointerDown={() => onRaise(gate.controlId)}
+        />
+      )}
     </g>
   );
 }
@@ -115,7 +119,15 @@ function GateView({ gate, siege, drawTime, approach, onRaise }: GateViewProps) {
 const toPoints = (points: readonly Point[]) => points.map((p) => `${p.x},${p.y}`).join(' ');
 
 /** Comet with the stretch of route it has burned. Feints look exactly the same. */
-function Comet({ trail, tail, age }: { trail: Point[]; tail: Point[]; age: number }) {
+interface CometProps {
+  trail: Point[];
+  tail: Point[];
+  age: number;
+  /** Own feint, shown only to the attacker. */
+  marked: boolean;
+}
+
+function Comet({ trail, tail, age, marked }: CometProps) {
   const at = tail[0]!;
   const entry = trail[0]!;
   const pulse = age / LAUNCH_PULSE_MS;
@@ -153,13 +165,22 @@ function Comet({ trail, tail, age }: { trail: Point[]; tail: Point[]; age: numbe
       <g transform={`translate(${at.x} ${at.y})`}>
         <circle r={30} fill={colors.attack} fillOpacity={0.25} className="attacker-halo" />
         <circle r={15} fill={colors.attack} stroke={colors.text} strokeWidth={3} />
+        {marked && (
+          <circle r={26} fill="none" stroke={colors.text} strokeWidth={4} strokeDasharray="8 7" />
+        )}
       </g>
     </g>
   );
 }
 
 /** Moving parts of the match, drawn over a compact SubstationMap with the same viewBox. */
-export function SiegeOverlay({ data, siege, drawTime, onRaise }: SiegeOverlayProps) {
+export function SiegeOverlay({
+  data,
+  siege,
+  drawTime,
+  onRaise,
+  showFeints = false,
+}: SiegeOverlayProps) {
   const layout = useMemo(() => computeMapLayout(data), [data]);
   const gates = useMemo(() => computeGates(data, layout), [data, layout]);
   const intrusions = visibleIntrusions(siege);
@@ -201,6 +222,7 @@ export function SiegeOverlay({ data, siege, drawTime, onRaise }: SiegeOverlayPro
                 positionAt(item, drawTime - i * TAIL_STEP_MS),
               )}
               age={drawTime - item.launchedAt}
+              marked={showFeints && item.feint}
             />
           ))}
         {/* Gates go over the comets so their numbers never hide. */}

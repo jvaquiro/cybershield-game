@@ -2,6 +2,11 @@ import type { SubstationData } from '../../data/schema';
 import type { Intrusion, SiegeConfig, SiegeState } from '../../engine/siege';
 import { segmentMidpoint, type MapLayout, type Point } from './mapLayout';
 
+export const COUNTDOWN_FROM = 3;
+export const COUNTDOWN_STEP_MS = 900;
+/** The final position stays on screen this long before the result. */
+export const END_PAUSE_MS = 2_600;
+
 /** Keyboard fallback for the laptop: both players share it, one hand zone each. */
 export const CONTROL_KEYS = ['1', '2', '3', '4', '5', '6'];
 export const ATTACK_KEYS = ['i', 'o', 'p'];

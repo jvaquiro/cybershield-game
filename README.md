@@ -33,3 +33,15 @@ The team edits only `src/data/subestacion.json`. Current values are placeholders
 ## Kiosk mode
 
 Any screen other than the start screen returns to it after 30 s without input (with a 10 s warning). Add `?kiosk=off` to the URL to turn it off during development.
+
+## Three-screen mode (fair)
+
+The computer is the big screen and each player uses a tablet or phone as controller. It needs a local network but no internet.
+
+1. Connect the computer and both devices to the same Wi-Fi (the computer's hotspot or an own router works best; many public networks block devices from seeing each other).
+2. On the computer run `npm run fair` and keep that window open. The big screen opens in the browser; keep its tab visible, because the match pauses when it is hidden.
+3. If Windows asks, allow Node.js on the network (private and public).
+4. Each player scans their QR code and taps "Estoy listo".
+5. On the tablets, turn off the automatic screen lock.
+
+If a device drops, the match pauses until it returns. "Desconectar" on the big screen frees a place for another device.

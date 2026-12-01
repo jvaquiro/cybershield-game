@@ -23,6 +23,9 @@
     'sans-serif-condensed', Bahnschrift, system-ui, sans-serif;
 }
 
+/* Phones in landscape: hide what is not needed to play. */
+@custom-variant short (@media (max-height: 480px));
+
 html {
   font-size: 18px; /* readable at 1 m: base font >= 18 px */
 }

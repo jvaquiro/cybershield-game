@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
     },
     test: {
-      include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+      include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'server/**/*.test.mjs'],
       environment: 'node',
     },
   };

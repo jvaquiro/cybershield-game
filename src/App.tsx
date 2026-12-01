@@ -9,26 +9,21 @@ import { useIdleTimer } from './ui/hooks/useIdleTimer';
 import { kioskEnabled } from './ui/logic/idle';
 import {
   addSave,
+  browserStorage,
   emptyRanking,
   loadRanking,
   recordDuel,
   saveRanking,
   type Ranking,
 } from './ui/logic/ranking';
+import { roleFromSearch } from './net/protocol';
+import { LanDisplay } from './ui/lan/LanDisplay';
+import { LanPlayer } from './ui/lan/LanPlayer';
 import { DataErrorScreen } from './ui/screens/DataErrorScreen';
 import { RankingScreen } from './ui/screens/RankingScreen';
 import { StartScreen } from './ui/screens/StartScreen';
 
 type Mode = 'start' | 'simulation' | 'duel' | 'ranking';
-
-/** localStorage, or undefined where reading it throws (blocked storage). */
-function browserStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
 
 const kiosk = kioskEnabled(window.location.search);
 
@@ -100,15 +95,24 @@ function Game({ data }: { data: SubstationData }) {
   );
 }
 
+const lanRole = roleFromSearch(window.location.search);
+
+function Root({ data }: { data: SubstationData }) {
+  if (lanRole === 'display') return <LanDisplay data={data} />;
+  if (lanRole !== null) return <LanPlayer data={data} role={lanRole} />;
+  return <Game data={data} />;
+}
+
 export default function App() {
   return (
     <>
       {loadResult.ok ? (
-        <Game data={loadResult.data} />
+        <Root data={loadResult.data} />
       ) : (
         <DataErrorScreen errors={loadResult.errors} />
       )}
-      {showPlaceholderBadge && <PlaceholderBadge />}
+      {/* Controllers have no room for it; the big screen shows it. */}
+      {showPlaceholderBadge && (lanRole === null || lanRole === 'display') && <PlaceholderBadge />}
     </>
   );
 }

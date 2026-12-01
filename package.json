@@ -15,10 +15,13 @@
     "typecheck": "tsc -b",
     "build": "tsc -b && vite build",
     "build:offline": "tsc -b && vite build --mode offline",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "fair": "npm run build:offline && node server/start.mjs",
+    "fair:start": "node server/start.mjs"
   },
   "dependencies": {
     "motion": "^14.14.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
