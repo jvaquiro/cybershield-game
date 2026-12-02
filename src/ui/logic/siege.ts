@@ -1,5 +1,6 @@
 import type { SubstationData } from '../../data/schema';
-import type { Intrusion, SiegeConfig, SiegeState } from '../../engine/siege';
+import type { ControlState, Intrusion, SiegeConfig, SiegeState } from '../../engine/siege';
+import { es } from '../../i18n/es';
 import { segmentMidpoint, type MapLayout, type Point } from './mapLayout';
 
 export const COUNTDOWN_FROM = 3;
@@ -13,7 +14,8 @@ export const ATTACK_KEYS = ['i', 'o', 'p'];
 export const FEINT_KEYS = ['k', 'l', 'm'];
 
 export type SiegeAction =
-  { type: 'raise'; controlId: string } | { type: 'launch'; routeId: string; feint: boolean };
+  | { type: 'raise'; controlId: string; seenAt?: number }
+  | { type: 'launch'; routeId: string; feint: boolean };
 
 /** Action bound to a key, or null. */
 export function actionForKey(data: SubstationData, rawKey: string): SiegeAction | null {
@@ -148,15 +150,19 @@ export function lastBreachAt(state: SiegeState): number | null {
   );
 }
 
+const HIT_STOP_MS = 50;
+const HIT_STOP_SPEED = 0.2;
 const SLOW_MOTION_MS = 250;
-const SLOW_MOTION_SPEED = 0.3;
+const SLOW_MOTION_SPEED = 0.45;
 
-/** Slow motion right after a perfect block; normal speed otherwise. */
+/** A parry almost stops time, then plays in slow motion for a moment. */
 export function matchSpeed(state: SiegeState): number {
-  const slow = state.intrusions.some(
-    (item) => item.perfect && state.timeMs - item.endedAt! < SLOW_MOTION_MS,
-  );
-  return slow ? SLOW_MOTION_SPEED : 1;
+  let age = Infinity;
+  for (const item of state.intrusions) {
+    if (item.perfect) age = Math.min(age, state.timeMs - item.endedAt!);
+  }
+  if (age < HIT_STOP_MS) return HIT_STOP_SPEED;
+  return age < SLOW_MOTION_MS ? SLOW_MOTION_SPEED : 1;
 }
 
 export type SiegeEvent =
@@ -165,6 +171,7 @@ export type SiegeEvent =
   | 'block'
   | 'perfect'
   | 'fade'
+  | 'whiff'
   | 'breach'
   | 'surge'
   | 'heartbeat'
@@ -190,7 +197,9 @@ export function siegeEvents(
     else if (item.status === 'breached') events.push('breach');
   });
   for (const [id, control] of Object.entries(after.controls)) {
-    if (control.activeUntil !== before.controls[id]?.activeUntil) events.push('raise');
+    const old = before.controls[id];
+    if (control.raisedAt !== old?.raisedAt) events.push('raise');
+    if (control.whiffAt !== old?.whiffAt) events.push('whiff');
   }
   const left = (state: SiegeState) => config.durationMs - state.timeMs;
   if (left(before) > config.surgeMs && left(after) <= config.surgeMs) events.push('surge');
@@ -203,6 +212,13 @@ export function siegeEvents(
     events.push('heartbeat');
   }
   return events;
+}
+
+/** A whiff is shown on the gate for this long. */
+export const WHIFF_MS = 900;
+
+export function whiffed(control: ControlState, timeMs: number): boolean {
+  return control.whiffAt !== null && timeMs - control.whiffAt < WHIFF_MS;
 }
 
 /** How long a finished intrusion stays on the map, with its result. */
@@ -234,4 +250,12 @@ export function energyDelivered(state: SiegeState): number {
 /** Endurance left before the attacker wins (0–100). */
 export function enduranceLeft(state: SiegeState, config: SiegeConfig): number {
   return 100 - (state.blackout / config.blackoutLimit) * 100;
+}
+
+/** Caption of a finished intrusion. */
+export function endLabel(intrusion: Intrusion): string {
+  const { status, perfect, combo } = intrusion;
+  if (status === 'moving') return '';
+  if (!perfect) return es.siege.ends[status];
+  return combo > 1 ? es.siege.combo(combo) : es.siege.ends.perfect;
 }

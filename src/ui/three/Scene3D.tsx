@@ -1,8 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SubstationData } from '../../data/schema';
 import type { SiegeState } from '../../engine/siege';
-import { es } from '../../i18n/es';
-import { compromisedAssets } from '../logic/siege';
+import { compromisedAssets, endLabel } from '../logic/siege';
 import { SiegeScene, type SceneMood, type ScenePlate } from './SiegeScene';
 
 /** What the scene draws. Written by the match, read on every frame. */
@@ -46,7 +45,7 @@ class PlateLayer {
     } else {
       const item = siege.intrusions.find((value) => `end-${value.id}` === id);
       if (item && item.status !== 'moving') {
-        element.textContent = item.perfect ? es.siege.ends.perfect : es.siege.ends[item.status];
+        element.textContent = endLabel(item);
         element.classList.add('scene-plate-end', `scene-plate-${item.status}`);
         if (item.perfect) element.classList.add('scene-plate-perfect');
       }

@@ -16,6 +16,7 @@ export interface MatchSummary {
   blocked: number;
   attacks: number;
   perfectBlocks: number;
+  bestCombo: number;
   feintsBlocked: number;
 }
 
@@ -86,9 +87,9 @@ export function parsePlayerMessage(
       if (!isRecord(action)) return null;
       if (action.type === 'raise' && role === 'defender') {
         const control = data.controls.find((item) => item.id === action.controlId);
-        return control
-          ? { type: 'action', action: { type: 'raise', controlId: control.id } }
-          : null;
+        if (!control) return null;
+        const seenAt = Number.isFinite(action.seenAt) ? Number(action.seenAt) : undefined;
+        return { type: 'action', action: { type: 'raise', controlId: control.id, seenAt } };
       }
       if (action.type === 'launch' && role === 'attacker') {
         const route = data.routes.find((item) => item.id === action.routeId);

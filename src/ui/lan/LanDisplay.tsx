@@ -117,13 +117,17 @@ function LanMatch({
   useEffect(() => {
     let summary: MatchSummary | null = null;
     if (siege.winner !== null) {
-      const { blocked, attacks, perfectBlocks, feintsBlocked } = siegeReport(data, siege);
+      const { blocked, attacks, perfectBlocks, bestCombo, feintsBlocked } = siegeReport(
+        data,
+        siege,
+      );
       summary = {
         winner: siege.winner,
         delivered: energyDelivered(siege),
         blocked,
         attacks,
         perfectBlocks,
+        bestCombo,
         feintsBlocked,
       };
     }

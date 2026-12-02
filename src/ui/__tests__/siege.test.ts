@@ -97,7 +97,7 @@ describe('match feedback', () => {
     const start = createSiege(data);
     expect(siegeEvents(start, start, cfg)).toEqual([]);
     expect(siegeEvents(start, launched, cfg)).toEqual(['launch']);
-    expect(siegeEvents(start, raiseControl(start, 'usb-policy'), cfg)).toEqual(['raise']);
+    expect(siegeEvents(start, raiseControl(data, start, 'usb-policy'), cfg)).toEqual(['raise']);
     const breached = after(3 * cfg.stepMs);
     expect(siegeEvents(launched, breached, cfg)).toEqual(['breach']);
     expect(lastBreachAt(launched)).toBeNull();
@@ -119,7 +119,7 @@ describe('match feedback', () => {
 
   it('a perfect block plays in slow motion for a moment', () => {
     const gateAt = (cfg.stepMs * cfg.gatePercent) / 100;
-    const ready = raiseControl(after(Math.floor((gateAt - 200) / 50) * 50), 'usb-policy');
+    const ready = raiseControl(data, after(Math.floor((gateAt - 200) / 50) * 50), 'usb-policy');
     const blocked = advanceSiege(data, ready, 6);
     expect(blocked.intrusions[0]!.perfect).toBe(true);
     expect(matchSpeed(launched)).toBe(1);

@@ -35,6 +35,8 @@ describe('parsePlayerMessage', () => {
 
   it('each role may only do its own actions', () => {
     expect(parsePlayerMessage(data, 'defender', raise)).toEqual(raise);
+    const timed = { type: 'action', action: { ...raise.action, seenAt: 1234 } };
+    expect(parsePlayerMessage(data, 'defender', timed)).toEqual(timed);
     expect(parsePlayerMessage(data, 'attacker', launch)).toEqual(launch);
     expect(parsePlayerMessage(data, 'attacker', raise)).toBeNull();
     expect(parsePlayerMessage(data, 'defender', launch)).toBeNull();

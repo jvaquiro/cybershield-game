@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { SubstationData } from '../../data/schema';
 import { SIEGE_CONFIG, type Intrusion, type SiegeState } from '../../engine/siege';
+import { es } from '../../i18n/es';
 import { computeMapLayout, type Point } from '../logic/mapLayout';
 import {
   approachTime,
@@ -10,6 +11,7 @@ import {
   intrusionTrail,
   visibleIntrusions,
   WARN_MS,
+  whiffed,
   type Gate,
 } from '../logic/siege';
 import { colors, mapGeometry as g } from '../theme';
@@ -56,12 +58,14 @@ function GateView({ gate, siege, drawTime, approach, onRaise }: GateViewProps) {
     left = (control.activeUntil - drawTime) / SIEGE_CONFIG.controlActiveMs;
   } else if (cooling) {
     color = colors.dim;
-    left = 1 - (control.readyAt - drawTime) / SIEGE_CONFIG.controlCooldownMs;
+    left = Math.max(0, 1 - (control.readyAt - drawTime) / SIEGE_CONFIG.controlCooldownMs);
   }
   // Pops when it is raised.
   const age = drawTime - control.raisedAt;
   const pop = active && age < 250 ? 1 + 0.5 * (1 - age / 250) : 1;
   const warn = !active && approach !== null ? approach / WARN_MS : null;
+  const missed = whiffed(control, drawTime);
+  if (missed) color = colors.attack;
   const perfectNow = approach !== null && approach <= SIEGE_CONFIG.perfectMs;
 
   return (
@@ -104,6 +108,11 @@ function GateView({ gate, siege, drawTime, approach, onRaise }: GateViewProps) {
           {gate.number}
         </text>
       </g>
+      {missed && (
+        <text y={-34} textAnchor="middle" fontSize={26} fontWeight={700} fill={colors.attack}>
+          {es.siege.whiff}
+        </text>
+      )}
       {onRaise && (
         <circle
           r={GATE_HIT_RADIUS}

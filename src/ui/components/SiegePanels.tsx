@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { SubstationData } from '../../data/schema';
 import { canLaunch, canRaise, SIEGE_CONFIG, type SiegeState } from '../../engine/siege';
 import { es } from '../../i18n/es';
-import { ATTACK_KEYS, CONTROL_KEYS, FEINT_KEYS, type SiegeAction } from '../logic/siege';
+import { ATTACK_KEYS, CONTROL_KEYS, FEINT_KEYS, whiffed, type SiegeAction } from '../logic/siege';
 
 interface PanelProps {
   data: SubstationData;
@@ -118,8 +118,12 @@ export function DefenderPanel({ data, siege, act, remote = false }: PanelProps) 
           const ready = canRaise(siege, control.id);
           let left = 0;
           if (active) left = (activeUntil - siege.timeMs) / SIEGE_CONFIG.controlActiveMs;
-          else if (cooling) left = (readyAt - siege.timeMs) / SIEGE_CONFIG.controlCooldownMs;
+          else if (cooling)
+            left = Math.min(1, (readyAt - siege.timeMs) / SIEGE_CONFIG.controlCooldownMs);
           let style = 'border-navy-700 bg-navy-900 text-dim';
+          if (whiffed(siege.controls[control.id]!, siege.timeMs)) {
+            style = 'border-attack bg-attack/25 text-dim';
+          }
           if (active) style = 'border-blocked bg-blocked/25';
           else if (ready) style = 'border-cyan-accent bg-navy-800 active:bg-navy-700';
           return (
@@ -166,6 +170,9 @@ export function AttackerPanel({ data, siege, act, remote = false }: PanelProps) 
     <section className={`flex min-h-0 flex-col gap-2 ${remote ? 'flex-1' : 'pb-14'}`}>
       <h2 className="text-3xl leading-none text-attack short:hidden">{es.roles.attacker}</h2>
       <Energy value={siege.attackerEnergy} side="attacker" />
+      <p className="min-h-6 leading-6 text-city-light" role="status">
+        {siege.timeMs < siege.stunUntil ? t.stunned : ''}
+      </p>
       <div
         className={`flex min-h-0 flex-1 gap-2 ${remote ? 'flex-row landscape:flex-col' : 'flex-col'}`}
       >

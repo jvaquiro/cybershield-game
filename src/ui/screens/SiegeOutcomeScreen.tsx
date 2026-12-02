@@ -74,6 +74,9 @@ export function SiegeOutcomeScreen({
               {t.perfectBlocks(report.perfectBlocks)}
             </p>
           )}
+          {report.bestCombo > 1 && (
+            <p className="text-2xl text-city-light">{t.bestCombo(report.bestCombo)}</p>
+          )}
           {report.feintsBlocked > 0 && (
             <p className="text-2xl text-text-muted">{t.feintsBlocked(report.feintsBlocked)}</p>
           )}

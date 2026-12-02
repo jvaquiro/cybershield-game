@@ -1,7 +1,7 @@
 import type { Intrusion } from '../../engine/siege';
 import { es } from '../../i18n/es';
 import type { Point } from '../logic/mapLayout';
-import { LINGER_MS } from '../logic/siege';
+import { endLabel, LINGER_MS } from '../logic/siege';
 import { colors } from '../theme';
 
 /** Everything here follows match time, so slow motion slows the effects down too. */
@@ -132,7 +132,6 @@ interface EndEffectProps {
 
 /** How an intrusion ends: blocked, vanished or breached. */
 export function EndEffect({ intrusion, at, age, floor }: EndEffectProps) {
-  const t = es.siege.ends;
   const { status, perfect, refund } = intrusion;
   if (status === 'moving') return null;
   const fadeOut = 1 - progress(age - (LINGER_MS - 250), 250);
@@ -146,7 +145,7 @@ export function EndEffect({ intrusion, at, age, floor }: EndEffectProps) {
       {status === 'blocked' && <BlockBurst age={age} perfect={perfect} />}
       {status === 'faded' && <Pixels age={age} seed={intrusion.id} />}
       {status === 'breached' && <BreachBurst age={age} at={at} floor={floor} />}
-      <Label text={perfect ? t.perfect : t[status]} color={color} age={age} />
+      <Label text={endLabel(intrusion)} color={color} age={age} />
       {refund > 0 && (
         <text
           x={58}

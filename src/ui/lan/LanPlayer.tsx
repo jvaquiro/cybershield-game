@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SubstationData } from '../../data/schema';
 import { SIEGE_CONFIG } from '../../engine/siege';
 import { es } from '../../i18n/es';
@@ -10,7 +10,7 @@ import { SiegeOverlay } from '../components/SiegeOverlay';
 import { AttackerPanel, DefenderPanel } from '../components/SiegePanels';
 import { SubstationMap } from '../components/SubstationMap';
 import { useLan } from '../hooks/useLan';
-import { matchSpeed, type SiegeAction } from '../logic/siege';
+import { lastBreachAt, matchSpeed, type SiegeAction } from '../logic/siege';
 
 /** Without news for this long, attacks stop moving instead of guessing. */
 const MAX_LEAD_MS = 150;
@@ -39,6 +39,19 @@ function useDrawTime(snapshot: Snapshot | null): number {
   if (!playing) return siege.timeMs;
   const lead = Math.min(Math.max(now - snapshot.at, 0), MAX_LEAD_MS) * matchSpeed(siege);
   return siege.timeMs + lead;
+}
+
+/** Strong buzz on a parry, long one on a breach (Android; Safari has no vibration). */
+function useHaptics(snapshot: Snapshot | null) {
+  const siege = snapshot?.view.siege;
+  const parries = siege?.parries ?? 0;
+  const breach = siege ? lastBreachAt(siege) : null;
+  const before = useRef({ parries, breach });
+  useEffect(() => {
+    if (parries > before.current.parries) navigator.vibrate?.([40, 30, 90]);
+    else if (breach !== null && breach !== before.current.breach) navigator.vibrate?.(250);
+    before.current = { parries, breach };
+  }, [parries, breach]);
 }
 
 function Centered({ children }: { children: ReactNode }) {
@@ -118,6 +131,7 @@ export function LanPlayer({ data, role }: { data: SubstationData; role: PlayerRo
   }, []);
   const { status, client } = useLan(role, onMessage);
   const drawTime = useDrawTime(snapshot);
+  useHaptics(snapshot);
   const color = role === 'defender' ? 'text-blocked' : 'text-attack';
 
   if (status === 'busy' || status === 'replaced') {
@@ -202,7 +216,9 @@ export function LanPlayer({ data, role }: { data: SubstationData; role: PlayerRo
       act={(action) => {
         // A short buzz where supported (Android): the press was felt.
         navigator.vibrate?.(15);
-        send({ type: 'action', action });
+        // The display judges the tap by what this screen was showing.
+        const seen = action.type === 'raise' ? { ...action, seenAt: drawTime } : action;
+        send({ type: 'action', action: seen });
       }}
     />
   );

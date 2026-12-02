@@ -57,6 +57,7 @@ const effects: Record<SiegeEvent, Tone[]> = {
     { from: 1320, to: 1320, seconds: 0.4, type: 'triangle', delay: 0.2 },
   ],
   fade: [{ from: 700, to: 120, seconds: 0.3, type: 'sine', gain: 0.12 }],
+  whiff: [{ from: 180, to: 90, seconds: 0.22, type: 'square', gain: 0.07 }],
   breach: [
     { from: 160, to: 35, seconds: 0.8, type: 'sawtooth', gain: 0.25 },
     { from: 900, to: 60, seconds: 0.35, type: 'square', gain: 0.08 },

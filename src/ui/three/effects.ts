@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SIEGE_CONFIG, type Intrusion, type SiegeState } from '../../engine/siege';
 import { sceneColors as c } from '../theme';
-import { approachTime, WARN_MS } from '../logic/siege';
+import { approachTime, WARN_MS, whiffed } from '../logic/siege';
 import { cableFraction, pointOnRoute, type GateSpot, type RoutePath } from './layout';
 import { box, cylinder, drawn, paint } from './kit';
 
@@ -204,8 +204,9 @@ export class Barrier {
     this.wall.position.y = (this.raised - 1) * (BARRIER_HEIGHT + 0.1);
     this.wall.visible = this.raised > 0.02;
     const left = active ? (control.activeUntil - time) / SIEGE_CONFIG.controlActiveMs : 0;
+    const missed = whiffed(control, time);
     this.lamp.emissive.set(cooling ? c.signal : c.lampGreen);
-    this.lamp.emissiveIntensity = active ? 1 + left * 2 : cooling ? 0.5 : 0.25;
+    this.lamp.emissiveIntensity = active ? 1 + left * 2 : missed ? 3 : cooling ? 0.5 : 0.25;
     this.plate.emissiveIntensity = cooling ? 0.04 : 0.35;
     this.plate.color.setScalar(cooling ? 0.4 : 1);
 

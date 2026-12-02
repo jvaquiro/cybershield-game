@@ -107,8 +107,8 @@ export const es = {
     rules: {
       defender: [
         'Toca el número en el mapa o en tu panel antes de que pase el ataque.',
-        'Cada control dura 3 s. Bloquear temprano salva más activos.',
-        'Bloqueo perfecto, en el último instante: recuperas toda la energía.',
+        'Si fallas o caes en un señuelo, ese control se traba.',
+        'En el último instante es perfecto: ganas energía y aturdes al atacante.',
       ],
       attacker: [
         'Lanza ataques por las rutas hasta llegar a los interruptores.',
@@ -122,6 +122,10 @@ export const es = {
     energy: 'Energía',
     endurance: 'Resistencia de la ciudad',
     surge: '¡Energía x2!',
+    combo: (count: number) => `¡Perfecto! x${count}`,
+    whiff: 'Fallo',
+    stunned: 'Aturdido: sin recarga',
+    bestCombo: (count: number) => `Mejor racha: ${count} perfectos seguidos`,
     refund: (energy: number) => `+${new Intl.NumberFormat('es-CO').format(energy)}`,
     mute: 'Silenciar',
     unmute: 'Activar sonido',

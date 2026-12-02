@@ -24,7 +24,7 @@ const gateTime = (step: number) => (step + cfg.gatePercent / 100) * cfg.stepMs;
 function blockAt(routeId: string, controlId: string, step: number, feint = false) {
   let state = attack(createSiege(data), routeId, feint);
   state = run(state, gateTime(step) - 800);
-  state = raiseControl(state, controlId);
+  state = raiseControl(data, state, controlId);
   return run(state, 1000);
 }
 
@@ -59,13 +59,13 @@ describe('siege: intrusions', () => {
   });
 
   it('a control of another route does not stop it', () => {
-    let state = raiseControl(attack(createSiege(data), 'local'), 'segmentation');
+    let state = raiseControl(data, attack(createSiege(data), 'local'), 'segmentation');
     state = run(state, 3 * cfg.stepMs);
     expect(state.intrusions[0]!.status).toBe('breached');
   });
 
   it('a control that expired before the gate does not stop it', () => {
-    const early = raiseControl(attack(createSiege(data), 'remote'), 'segmentation');
+    const early = raiseControl(data, attack(createSiege(data), 'remote'), 'segmentation');
     const state = run(early, gateTime(1) + 500);
     expect(cfg.controlActiveMs).toBeLessThan(gateTime(1));
     expect(state.intrusions[0]!.status).toBe('moving');
@@ -90,7 +90,7 @@ describe('siege: energy', () => {
     expect(attack(waited, 'local', true)).toBe(waited);
 
     const poor = { ...createSiege(data), defenderEnergy: cfg.controlCost - 1 };
-    expect(raiseControl(poor, 'usb-policy')).toBe(poor);
+    expect(raiseControl(data, poor, 'usb-policy')).toBe(poor);
   });
 
   it('launches have a cooldown', () => {
@@ -100,12 +100,12 @@ describe('siege: energy', () => {
     expect(canLaunch(run(once, cfg.launchCooldownMs), false)).toBe(true);
   });
 
-  it('a control recharges after its active time', () => {
+  it('a control that stopped nothing recharges, with the whiff lock', () => {
     const rich = { ...createSiege(data), defenderEnergy: cfg.energyMax };
-    const raised = raiseControl(rich, 'usb-policy');
+    const raised = raiseControl(data, rich, 'usb-policy');
     const total = cfg.controlActiveMs + cfg.controlCooldownMs;
-    expect(canRaise(run(raised, total - cfg.tickMs), 'usb-policy')).toBe(false);
-    expect(canRaise(run(raised, total), 'usb-policy')).toBe(true);
+    expect(canRaise(run(raised, total + cfg.whiffLockMs - cfg.tickMs), 'usb-policy')).toBe(false);
+    expect(canRaise(run(raised, total + cfg.whiffLockMs), 'usb-policy')).toBe(true);
   });
 
   it('blocking earlier returns more energy; blocking a feint returns none', () => {
@@ -135,12 +135,16 @@ describe('siege: energy', () => {
 describe('siege: perfect block', () => {
   const raise = (msBefore: number, feint = false) => {
     let state = run(attack(createSiege(data), 'remote', feint), gateTime(1) - msBefore);
-    state = raiseControl(state, 'segmentation');
+    state = raiseControl(data, state, 'segmentation');
     return run(state, msBefore + cfg.tickMs).intrusions[0]!;
   };
 
-  it('raising at the last moment returns the whole cost', () => {
-    expect(raise(cfg.perfectMs - 100)).toMatchObject({ perfect: true, refund: cfg.controlCost });
+  it('raising at the last moment returns the whole cost and more', () => {
+    expect(raise(cfg.perfectMs - 100)).toMatchObject({
+      perfect: true,
+      refund: cfg.controlCost + cfg.parryBonus,
+      combo: 1,
+    });
   });
 
   it('counts from the first tick of the window the player sees', () => {
@@ -159,6 +163,74 @@ describe('siege: perfect block', () => {
 
   it('a feint never gives a perfect block', () => {
     expect(raise(200, true)).toMatchObject({ status: 'blocked', perfect: false, refund: 0 });
+  });
+});
+
+describe('siege: parry', () => {
+  const parry = (from: SiegeState = createSiege(data)) => {
+    const state = run(attack(from, 'local'), gateTime(0) - 200);
+    return run(raiseControl(data, state, 'usb-policy'), 400);
+  };
+
+  it('stops the attacker regeneration for a while', () => {
+    const state = parry();
+    expect(state.parries).toBe(1);
+    expect(run(state, 1000).attackerEnergy).toBe(state.attackerEnergy);
+    const later = run(state, cfg.stunMs + 500);
+    expect(later.attackerEnergy).toBeGreaterThan(state.attackerEnergy);
+  });
+
+  it('lowers the control at once and has it ready soon', () => {
+    const state = parry();
+    expect(state.controls['usb-policy']!.activeUntil).toBeLessThanOrEqual(state.timeMs);
+    expect(canRaise(run(state, cfg.parryCooldownMs), 'usb-policy')).toBe(true);
+    expect(state.controls['usb-policy']!.whiffAt).toBeNull();
+  });
+
+  it('counts parries in a row; a breach ends the run', () => {
+    const twice = parry({ ...run(parry(), 3000), attackerEnergy: cfg.energyMax });
+    expect(twice).toMatchObject({ combo: 2, bestCombo: 2, parries: 2 });
+    expect(twice.intrusions[1]).toMatchObject({ perfect: true, combo: 2 });
+    const hurt = run(attack({ ...twice, attackerEnergy: cfg.energyMax }, 'remote'), 12_000);
+    expect(hurt).toMatchObject({ combo: 0, bestCombo: 2 });
+  });
+
+  it('a control that stops nothing whiffs: locked, and the run ends', () => {
+    const state = run(raiseControl(data, { ...createSiege(data), combo: 3 }, 'usb-policy'), 3000);
+    expect(state.combo).toBe(0);
+    expect(state.controls['usb-policy']).toMatchObject({ whiffAt: 3000 });
+    const normal = cfg.controlActiveMs + cfg.controlCooldownMs;
+    expect(state.controls['usb-policy']!.readyAt).toBe(normal + cfg.whiffLockMs);
+  });
+
+  it('stopping a feint is a whiff too; stopping a real attack is not', () => {
+    const feint = run(blockAt('local', 'usb-policy', 0, true), 3000);
+    expect(feint.controls['usb-policy']!.whiffAt).not.toBeNull();
+    const real = run(blockAt('local', 'usb-policy', 0), 3000);
+    expect(real.controls['usb-policy']!.whiffAt).toBeNull();
+  });
+});
+
+describe('siege: taps from another device', () => {
+  const crossed = () => run(attack(createSiege(data), 'local'), gateTime(0) + 100);
+
+  it('a tap made before the hit on the player screen counts, even if it arrives later', () => {
+    const state = crossed();
+    const late = raiseControl(data, state, 'usb-policy', gateTime(0) - 50);
+    expect(late.intrusions[0]).toMatchObject({ status: 'blocked', perfect: true });
+  });
+
+  it('a tap made after the hit does not', () => {
+    const state = crossed();
+    const late = raiseControl(data, state, 'usb-policy', gateTime(0) + 60);
+    expect(late.intrusions[0]!.status).toBe('moving');
+  });
+
+  it('nobody can claim more delay than allowed, nor tap in the future', () => {
+    const state = run(attack(createSiege(data), 'local'), gateTime(0) + cfg.maxLagMs + 150);
+    expect(raiseControl(data, state, 'usb-policy', 0).intrusions[0]!.status).toBe('moving');
+    const early = raiseControl(data, createSiege(data), 'usb-policy', 99_999);
+    expect(early.controls['usb-policy']!.raisedAt).toBe(0);
   });
 });
 
@@ -186,7 +258,7 @@ describe('siege: end of the match', () => {
 
   it('rejects unknown ids', () => {
     expect(() => attack(createSiege(data), 'ghost')).toThrow('Unknown route id');
-    expect(() => raiseControl(createSiege(data), 'ghost')).toThrow('Unknown control id');
+    expect(() => raiseControl(data, createSiege(data), 'ghost')).toThrow('Unknown control id');
   });
 });
 

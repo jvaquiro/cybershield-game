@@ -35,8 +35,18 @@ export interface SiegeConfig {
   controlCooldownMs: number;
   /** Defender energy returned per asset that a block keeps safe: blocking early pays more. */
   refundPerSavedAsset: number;
-  /** Perfect block: raised at most this long before the hit. Returns the whole control cost. */
+  /** Parry: raised at most this long before the hit. Returns the whole control cost, and more. */
   perfectMs: number;
+  /** Extra defender energy for a parry. */
+  parryBonus: number;
+  /** A parry lowers the control at once; it can be raised again after this long. */
+  parryCooldownMs: number;
+  /** A parry stops the attacker's energy regeneration for this long. */
+  stunMs: number;
+  /** A control that stopped nothing real (a whiff, or a feint) stays locked this much longer. */
+  whiffLockMs: number;
+  /** Taps from another device are judged by what that player saw, up to this far back. */
+  maxLagMs: number;
   /** During the last surgeMs both sides regenerate surgeFactor times faster. */
   surgeMs: number;
   surgeFactor: number;
@@ -60,7 +70,12 @@ export const SIEGE_CONFIG: SiegeConfig = {
   controlActiveMs: 3_000,
   controlCooldownMs: 4_000,
   refundPerSavedAsset: 500,
-  perfectMs: 500,
+  perfectMs: 400,
+  parryBonus: 2_000,
+  parryCooldownMs: 800,
+  stunMs: 2_000,
+  whiffLockMs: 1_500,
+  maxLagMs: 200,
   surgeMs: 20_000,
   surgeFactor: 2,
 };
@@ -81,6 +96,8 @@ export interface Intrusion {
   controlId: string | null;
   /** Blocked at the last moment. */
   perfect: boolean;
+  /** Parries in a row, counting this one (0 if it was not a parry). */
+  combo: number;
   /** Energy the block returned to the defender. */
   refund: number;
 }
@@ -92,6 +109,10 @@ export interface ControlState {
   activeUntil: number;
   /** It can be raised again when timeMs >= readyAt. */
   readyAt: number;
+  /** It stopped a real intrusion since it was raised. */
+  hit: boolean;
+  /** Match time of its last whiff, or null. */
+  whiffAt: number | null;
 }
 
 export type SiegeWinner = 'defender' | 'attacker';
@@ -101,6 +122,12 @@ export interface SiegeState {
   attackerEnergy: number;
   defenderEnergy: number;
   nextLaunchAt: number;
+  /** The attacker regenerates no energy while timeMs < stunUntil. */
+  stunUntil: number;
+  /** Parries in a row now, the longest run, and the total. */
+  combo: number;
+  bestCombo: number;
+  parries: number;
   intrusions: Intrusion[];
   controls: Record<string, ControlState>;
   /** City % without power right now. */
@@ -116,9 +143,16 @@ export function createSiege(data: SubstationData, config: SiegeConfig = SIEGE_CO
     attackerEnergy: config.energyStart,
     defenderEnergy: config.energyStart,
     nextLaunchAt: 0,
+    stunUntil: 0,
+    combo: 0,
+    bestCombo: 0,
+    parries: 0,
     intrusions: [],
     controls: Object.fromEntries(
-      data.controls.map((control) => [control.id, { raisedAt: 0, activeUntil: 0, readyAt: 0 }]),
+      data.controls.map((control) => [
+        control.id,
+        { raisedAt: -1, activeUntil: 0, readyAt: 0, hit: false, whiffAt: null },
+      ]),
     ),
     cityOff: 0,
     blackout: 0,
@@ -181,6 +215,7 @@ export function launchIntrusion(
         endedAt: null,
         controlId: null,
         perfect: false,
+        combo: 0,
         refund: 0,
       },
     ],
@@ -201,26 +236,104 @@ export function canRaise(
   );
 }
 
-/** Defender action. Returns the same state when it is not allowed right now. */
+/** Match time at which an intrusion crosses the control point of a step. */
+function gateTime(intrusion: Intrusion, step: number, config: SiegeConfig): number {
+  return intrusion.launchedAt + (step + config.gatePercent / 100) * config.stepMs;
+}
+
+/** Stops an intrusion with a control, and pays the defender for it. */
+function stopIntrusion(
+  data: SubstationData,
+  state: SiegeState,
+  intrusion: Intrusion,
+  controlId: string,
+  timeMs: number,
+  config: SiegeConfig,
+): SiegeState {
+  const route = findRoute(data, intrusion.routeId);
+  const step = intrusion.reached;
+  const control = state.controls[controlId]!;
+  // Measured to the exact hit. Raises are rounded down to a tick, so allow one tick more: a raise
+  // inside the window the player sees always counts.
+  const early = gateTime(intrusion, step, config) - control.raisedAt;
+  const perfect = !intrusion.feint && early < config.perfectMs + config.tickMs;
+  let refund = 0;
+  if (perfect) refund = config.controlCost + config.parryBonus;
+  else if (!intrusion.feint) refund = config.refundPerSavedAsset * (route.steps.length - step);
+  const combo = perfect ? state.combo + 1 : state.combo;
+  return {
+    ...state,
+    defenderEnergy: Math.min(config.energyMax, state.defenderEnergy + refund),
+    stunUntil: perfect ? timeMs + config.stunMs : state.stunUntil,
+    combo,
+    bestCombo: Math.max(state.bestCombo, combo),
+    parries: state.parries + (perfect ? 1 : 0),
+    controls: {
+      ...state.controls,
+      [controlId]: {
+        ...control,
+        hit: control.hit || !intrusion.feint,
+        ...(perfect ? { activeUntil: timeMs, readyAt: timeMs + config.parryCooldownMs } : {}),
+      },
+    },
+    intrusions: state.intrusions.map((item) =>
+      item.id === intrusion.id
+        ? {
+            ...item,
+            status: 'blocked' as const,
+            endedAt: timeMs,
+            controlId,
+            perfect,
+            combo: perfect ? combo : 0,
+            refund,
+          }
+        : item,
+    ),
+  };
+}
+
+/**
+ * Defender action. Returns the same state when it is not allowed right now.
+ * @param seenAt match time the player was looking at when tapping, on a device with delay.
+ */
 export function raiseControl(
+  data: SubstationData,
   state: SiegeState,
   controlId: string,
+  seenAt: number = state.timeMs,
   config: SiegeConfig = SIEGE_CONFIG,
 ): SiegeState {
   if (!canRaise(state, controlId, config)) return state;
+  const raisedAt = Math.min(Math.max(seenAt, state.timeMs - config.maxLagMs), state.timeMs);
   const activeUntil = state.timeMs + config.controlActiveMs;
-  return {
+  let next: SiegeState = {
     ...state,
     defenderEnergy: state.defenderEnergy - config.controlCost,
     controls: {
       ...state.controls,
       [controlId]: {
-        raisedAt: state.timeMs,
+        ...state.controls[controlId]!,
+        raisedAt,
         activeUntil,
         readyAt: activeUntil + config.controlCooldownMs,
+        hit: false,
       },
     },
   };
+  // On the player's screen the intrusion had not crossed the gate yet: the block counts.
+  const control = data.controls.find((item) => item.id === controlId)!;
+  for (const intrusion of state.intrusions) {
+    if (intrusion.status !== 'moving') continue;
+    const step = intrusion.reached;
+    const crossedAt = gateTime(intrusion, step, config);
+    const covered = control.blocks.some(
+      (item) => item.routeId === intrusion.routeId && item.stepIndex === step,
+    );
+    if (covered && crossedAt >= raisedAt && crossedAt <= state.timeMs) {
+      next = stopIntrusion(data, next, intrusion, controlId, state.timeMs, config);
+    }
+  }
+  return next;
 }
 
 /** Active control that blocks this step, alphabetically first if several do. */
@@ -240,71 +353,81 @@ function blockingControl(
     .sort((a, b) => (a.id < b.id ? -1 : 1))[0];
 }
 
-function tick(data: SubstationData, state: SiegeState, config: SiegeConfig): SiegeState {
-  const timeMs = state.timeMs + config.tickMs;
-  const regen = timeMs > config.durationMs - config.surgeMs ? config.surgeFactor : 1;
-  let defenderEnergy = state.defenderEnergy + config.defenderRegenPerTick * regen;
+/** Controls that just went down without stopping anything real stay locked a bit longer. */
+function applyWhiffs(state: SiegeState, timeMs: number, config: SiegeConfig): SiegeState {
+  let next = state;
+  for (const [id, control] of Object.entries(state.controls)) {
+    const expired = control.activeUntil > state.timeMs && control.activeUntil <= timeMs;
+    if (!expired || control.hit) continue;
+    next = {
+      ...next,
+      combo: 0,
+      controls: {
+        ...next.controls,
+        [id]: { ...control, readyAt: control.readyAt + config.whiffLockMs, whiffAt: timeMs },
+      },
+    };
+  }
+  return next;
+}
+
+function tick(data: SubstationData, before: SiegeState, config: SiegeConfig): SiegeState {
+  const timeMs = before.timeMs + config.tickMs;
+  const factor = timeMs > config.durationMs - config.surgeMs ? config.surgeFactor : 1;
+  let state = applyWhiffs(before, timeMs, config);
   let cityOff = Math.max(0, state.cityOff - config.restorePerTick);
-  const gateMs = (config.stepMs * config.gatePercent) / 100;
 
-  const intrusions = state.intrusions.map((intrusion): Intrusion => {
-    if (intrusion.status !== 'moving') return intrusion;
+  for (const { id } of state.intrusions) {
+    const intrusion = state.intrusions[id]!;
+    if (intrusion.status !== 'moving') continue;
     const route = findRoute(data, intrusion.routeId);
-    // At most one gate or asset is crossed per tick: both are many ticks apart.
-    const before = state.timeMs - intrusion.launchedAt;
-    const after = timeMs - intrusion.launchedAt;
     const step = intrusion.reached;
-    const gateAt = step * config.stepMs + gateMs;
-
-    if (before < gateAt && after >= gateAt) {
+    const update = (changes: Partial<Intrusion>) => {
+      state = {
+        ...state,
+        intrusions: state.intrusions.map((item) =>
+          item.id === id ? { ...item, ...changes } : item,
+        ),
+      };
+    };
+    // At most one gate or asset is crossed per tick: both are many ticks apart.
+    const gateAt = gateTime(intrusion, step, config);
+    if (before.timeMs < gateAt && timeMs >= gateAt) {
       const control = blockingControl(data, state, route.id, step, timeMs);
       if (control) {
-        // Measured to the exact hit. Raises are rounded down to a tick, so allow one tick more:
-        // a raise inside the window the player sees always counts.
-        const early = intrusion.launchedAt + gateAt - state.controls[control.id]!.raisedAt;
-        const perfect = !intrusion.feint && early < config.perfectMs + config.tickMs;
-        const saved = config.refundPerSavedAsset * (route.steps.length - step);
-        let refund = 0;
-        if (perfect) refund = Math.max(saved, config.controlCost);
-        else if (!intrusion.feint) refund = saved;
-        defenderEnergy += refund;
-        return {
-          ...intrusion,
-          status: 'blocked',
-          endedAt: timeMs,
-          controlId: control.id,
-          perfect,
-          refund,
-        };
+        state = stopIntrusion(data, state, intrusion, control.id, timeMs, config);
+      } else if (intrusion.feint && step === feintEndStep(data, route)) {
+        update({ status: 'faded', endedAt: timeMs });
       }
-      if (intrusion.feint && step === feintEndStep(data, route)) {
-        return { ...intrusion, status: 'faded', endedAt: timeMs };
-      }
-    }
-    if (after >= (step + 1) * config.stepMs) {
+    } else if (timeMs >= intrusion.launchedAt + (step + 1) * config.stepMs) {
       const reached = step + 1;
       if (!intrusion.feint) cityOff = Math.max(cityOff, cityOffAfter(data, route, reached));
-      return reached === route.steps.length
-        ? { ...intrusion, reached, status: 'breached', endedAt: timeMs }
-        : { ...intrusion, reached };
+      if (reached < route.steps.length) {
+        update({ reached });
+      } else {
+        update({ reached, status: 'breached', endedAt: timeMs });
+        state = { ...state, combo: 0 };
+      }
     }
-    return intrusion;
-  });
+  }
 
   const blackout = Math.min(config.blackoutLimit, state.blackout + cityOff * config.tickMs);
   let winner: SiegeWinner | null = null;
   if (blackout >= config.blackoutLimit) winner = 'attacker';
   else if (timeMs >= config.durationMs) winner = 'defender';
+  const stunned = timeMs <= state.stunUntil;
 
   return {
     ...state,
     timeMs,
     attackerEnergy: Math.min(
       config.energyMax,
-      state.attackerEnergy + config.attackerRegenPerTick * regen,
+      state.attackerEnergy + (stunned ? 0 : config.attackerRegenPerTick * factor),
     ),
-    defenderEnergy: Math.min(config.energyMax, defenderEnergy),
-    intrusions,
+    defenderEnergy: Math.min(
+      config.energyMax,
+      state.defenderEnergy + config.defenderRegenPerTick * factor,
+    ),
     cityOff,
     blackout,
     winner,
@@ -337,6 +460,7 @@ export interface SiegeReport {
   blocked: number;
   breached: number;
   perfectBlocks: number;
+  bestCombo: number;
   /** Feints that made the defender waste a control. */
   feintsBlocked: number;
   /** Risk of those intrusions with no controls, and with the defender's controls. */
@@ -374,6 +498,7 @@ export function siegeReport(data: SubstationData, state: SiegeState): SiegeRepor
     blocked: real.filter((i) => i.status === 'blocked').length,
     breached: real.filter((i) => i.status === 'breached').length,
     perfectBlocks: real.filter((i) => i.perfect).length,
+    bestCombo: state.bestCombo,
     feintsBlocked: state.intrusions.filter((i) => i.feint && i.status === 'blocked').length,
     riskBefore: real.reduce((sum, i) => sum + sumRisk(findRoute(data, i.routeId).steps), 0),
     riskAfter: real.reduce(

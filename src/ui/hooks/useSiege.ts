@@ -52,7 +52,7 @@ export function useSiege(data: SubstationData, running: boolean) {
         ...f,
         siege:
           action.type === 'raise'
-            ? raiseControl(f.siege, action.controlId)
+            ? raiseControl(data, f.siege, action.controlId, action.seenAt)
             : launchIntrusion(data, f.siege, action.routeId, action.feint),
       }));
     },

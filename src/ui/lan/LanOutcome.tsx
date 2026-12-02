@@ -46,6 +46,13 @@ export function LanOutcome({ data, siege, flow }: LanOutcomeProps) {
         <p className="text-2xl">
           {t.winner(es.roles[winner])}. {t.summary(report.blocked, report.attacks)}.
         </p>
+        {report.perfectBlocks > 0 && (
+          <p className="text-2xl text-city-light">
+            {report.bestCombo > 1
+              ? t.bestCombo(report.bestCombo)
+              : t.perfectBlocks(report.perfectBlocks)}
+          </p>
+        )}
         {flow.savedName && <p className="text-3xl text-blocked">{t.savedOk(flow.savedName)}</p>}
       </div>
       <dl className="flex flex-col gap-3">
