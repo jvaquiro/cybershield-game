@@ -37,7 +37,8 @@ function Game({ data }: { data: SubstationData }) {
     setMode('start');
     setSession((value) => value + 1);
   }, []);
-  const secondsLeft = useIdleTimer(kiosk && mode !== 'start', goHome);
+  // The simulation is explained at the booth's own pace: no idle reset there.
+  const secondsLeft = useIdleTimer(kiosk && mode !== 'start' && mode !== 'simulation', goHome);
 
   const updateRanking = useCallback((next: Ranking) => {
     setRanking(next);
